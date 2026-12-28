@@ -1,12 +1,13 @@
 ---
 name: callnudge
-description: "Builds, reviews, installs and tests the CallNudge Android app, which vibrates a Fitbit Air on incoming calls. Use to change, rebuild, reinstall, debug or re-test that app or its call alerts. Not for other Android apps, Google Health settings, or general Fitbit questions."
+description: "Builds, reviews, installs and tests the CallNudge Android app, which vibrates a Fitbit Air on incoming calls. Use to change, rebuild, reinstall, debug or re-test that app, its call alerts or its screens. Not for other Android apps, Google Health settings, or general Fitbit questions."
 ---
 # CallNudge orchestrator
 Mode: sub-agent delegation (generate, then verify). The steps are few and each needs one result, so no standing team or workflow is used.
 
 ## Steps
 0. Look at this repository and `_workspace/runs/`. New request: do all steps. Follow-up fix: start at step 1 with only the affected files. Reinstall or re-test only: start at step 4.
+   For a visual change, first have `callnudge-designer` write or update `design.md`, check it against the app, then have `callnudge-ui-builder` build it instead of step 1. Steps 2 to 6 stay the same; the review also answers the checks in `design.md`.
 1. Build the change with `callnudge-builder` (or directly, for small edits).
 2. Review with `callnudge-reviewer`. Send confirmed findings back to step 1, at most twice, then report what is left.
 3. Run unit tests and assemble, following `references/build-and-test.md`. Stop on any failure.
