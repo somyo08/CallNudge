@@ -78,7 +78,7 @@ class PreviewActivity : Activity() {
     }
 
     fun showMain() {
-        val new = MainScreen(this, NoTaps)
+        val new = MainScreen(this, taps)
         main = new
         drawEdgeToEdge()
         setContentView(new.root)
@@ -155,11 +155,11 @@ class PreviewActivity : Activity() {
     private inline fun <reified T : Enum<T>> choice(name: String, usual: T): T =
         intent.getStringExtra(name)?.let { enumValueOf<T>(it.uppercase()) } ?: usual
 
-    /** Taps show their touch and change nothing else. */
-    private object NoTaps : MainScreen.Taps {
+    /** Taps show their touch and motion, and change nothing else. */
+    private val taps = object : MainScreen.Taps {
         override fun main(on: Boolean) = Unit
         override fun headline(action: HeadlineAction) = Unit
-        override fun strength(style: BuzzStyle) = Unit
+        override fun strength(style: BuzzStyle) { main?.play(style) }
         override fun tryIt() = Unit
         override fun wholeCall(on: Boolean) = Unit
         override fun background() = Unit

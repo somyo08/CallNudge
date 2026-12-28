@@ -41,7 +41,7 @@ object AboutScreens {
             divider = null
             selector = ColorDrawable(Color.TRANSPARENT)
             clipToPadding = false
-            defaultFocusHighlightEnabled = false
+            ringWhenFocused()
             scrollBarStyle = View.SCROLLBARS_OUTSIDE_OVERLAY
             addHeaderView(unread(Page.title(activity, activity.getString(R.string.licences))), null, false)
             setPadding(0, 0, 0, activity.dp(24))

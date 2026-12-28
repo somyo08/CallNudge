@@ -81,7 +81,8 @@ fun peopleState(
             else -> say(R.string.count_except, keys.size)
         },
         matches = when {
-            words.isEmpty() || contacts == Contacts.Loading -> null
+            // Only the chosen people are listed while the contacts cannot be read, so a number would mislead.
+            words.isEmpty() || contacts !is Contacts.Found -> null
             rows.size == 1 -> say(R.string.match_one)
             else -> say(R.string.match_many, rows.size)
         },

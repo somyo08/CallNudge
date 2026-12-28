@@ -58,8 +58,6 @@
     <!-- Main screen: last call and main switch -->
     <string name="last_call_missed">Your last call didn\'t buzz</string>
     <string name="main_switch">Buzz for calls</string>
-    <string name="main_switch_on">on, calls buzz your band</string>
-    <string name="main_switch_off">off, calls don\'t buzz</string>
 
     <!-- Main screen: strength and test -->
     <string name="strength">Strength</string>

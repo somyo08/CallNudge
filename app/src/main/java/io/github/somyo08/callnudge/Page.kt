@@ -2,7 +2,15 @@ package io.github.somyo08.callnudge
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -26,7 +34,7 @@ object Page {
         // With an id, Android keeps the position through rotation.
         id = android.R.id.list
         clipToPadding = false
-        defaultFocusHighlightEnabled = false
+        ringWhenFocused()
         scrollBarStyle = View.SCROLLBARS_OUTSIDE_OVERLAY
         addView(content)
         padForBars(bottom = true)
@@ -43,3 +51,46 @@ object Page {
         setPaddingRelative(side, context.dp(top), side, context.dp(bottom))
     }
 }
+
+/**
+ * Shows keyboard focus on an area that only scrolls: a ring just inside its edge. In the background,
+ * which stays in place, while a foreground would scroll away with the content.
+ */
+fun View.ringWhenFocused() {
+    defaultFocusHighlightEnabled = false
+    val ring = GradientDrawable().apply {
+        setStroke(context.dp(2), ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+            intArrayOf(context.getColor(R.color.ink), Color.TRANSPARENT)))
+    }
+    background = object : InsetDrawable(ring, context.dp(2)) {
+        /** None, or the view would take the inset for its own padding. */
+        override fun getPadding(padding: Rect): Boolean { padding.setEmpty(); return false }
+    }
+}
+
+/**
+ * New words, read once by TalkBack if they are [spoken]. The words come before the live region and
+ * after its end, because TalkBack takes a change of either for news.
+ */
+fun TextView.setWords(words: CharSequence, spoken: Boolean) {
+    if (!spoken) accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
+    text = words
+    if (spoken) accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+}
+
+/** Moves TalkBack here: now, or once the window is in front again after a question or another screen. */
+fun View.readHere() {
+    fun move() { performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
+    if (hasWindowFocus()) return move()
+    viewTreeObserver.addOnWindowFocusChangeListener(object : ViewTreeObserver.OnWindowFocusChangeListener {
+        override fun onWindowFocusChanged(hasFocus: Boolean) {
+            if (!hasFocus) return
+            viewTreeObserver.removeOnWindowFocusChangeListener(this)
+            move()
+        }
+    })
+}
+
+/** Whether TalkBack is at this view or one inside it. */
+fun View.holdsReading(): Boolean =
+    isAccessibilityFocused || (this is ViewGroup && (0 until childCount).any { getChildAt(it).holdsReading() })

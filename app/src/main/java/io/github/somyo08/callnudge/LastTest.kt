@@ -23,6 +23,9 @@ object LastTest {
     var end: TestEnd? = null
         private set
 
+    /** Whether [start] would reach for the band, rather than do nothing or fail at once. */
+    fun canPlay(c: Context) = Prefs.ready(c) && bluetoothOn(c) && !SharedAir.testing && !SharedAir.callActive
+
     /**
      * Plays the chosen strength, unless a test is running. With Bluetooth off there is only a result.
      * The log line that closes a test changes a saved value, and so redraws an open screen.

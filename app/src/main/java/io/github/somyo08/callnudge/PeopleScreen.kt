@@ -67,7 +67,9 @@ class PeopleScreen(private val activity: Activity, private val actions: Actions)
         mode to radioRow(activity, activity.getString(words)).apply { setOnClickListener { actions.choose(mode) } }
     }
     private val count = Page.inMargins(textView(activity, Type.SMALL), top = 8, bottom = 8)
-    private val allow = Pill(activity, solid = false).apply { setOnClickListener { actions.allowAccess() } }
+    /** Its question or settings page takes TalkBack's focus away, so that later nothing shows it was here. */
+    private var allowTapped = false
+    private val allow = Pill(activity, solid = false).apply { setOnClickListener { allowTapped = true; actions.allowAccess() } }
     private val access = Page.column(activity).apply {
         clipChildren = false
         addView(Page.inMargins(textView(activity, Type.BODY_QUIET, activity.getString(R.string.people_no_access)), top = 8, bottom = 16))
@@ -199,7 +201,11 @@ class PeopleScreen(private val activity: Activity, private val actions: Actions)
         next.count?.let { if (it != last?.count) count.text = it.text(activity) }
         count.visibility = if (searchable) View.VISIBLE else View.GONE
         if (next.needsAccess) allow.text = activity.getString(if (next.refusedForGood) R.string.open_settings else R.string.allow_access)
-        else passFocus(allow, radio)
+        else {
+            passFocus(allow, radio)
+            if (allowTapped) radio.readHere()
+            allowTapped = false
+        }
         access.visibility = if (next.needsAccess) View.VISIBLE else View.GONE
 
         if (!next.canRetry) passFocus(again, radio)
@@ -217,14 +223,12 @@ class PeopleScreen(private val activity: Activity, private val actions: Actions)
     private fun showMessage(next: PeopleState) {
         // The line under the bar says "0 matches", once and after a pause. This one changes at every key.
         val silent = next.message == say(R.string.contacts_no_match, next.words)
-        if (next.message != null) message.accessibilityLiveRegion =
-            if (silent) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
         message.visibility = if (next.message == null) View.GONE else View.VISIBLE
-        message.text = next.message?.text(activity).orEmpty()
+        message.setWords(next.message?.text(activity).orEmpty(), spoken = next.message != null && !silent)
     }
 
     private fun showMatches(next: PeopleState, searched: Boolean) {
-        matches.visibility = if (next.words.isEmpty()) View.GONE else View.VISIBLE
+        matches.visibility = if (next.words.isEmpty() || next.canRetry) View.GONE else View.VISIBLE
         if (searched && next.words.isNotEmpty()) {
             matches.removeCallbacks(sayMatches)
             matches.postDelayed(sayMatches, AFTER_LAST_KEY_MILLIS)

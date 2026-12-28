@@ -44,6 +44,44 @@ class ScreenStateTest {
         assertEquals("No recent calls", state().recent.english)
     }
 
+    @Test fun partsComeAndGo() {
+        assertEquals(setOf(Part.ADD_WIDGET), state().parts)
+        assertEquals(setOf(Part.BUTTON, Part.ADD_WIDGET), state(ready.copy(exempt = false)).parts)
+        assertEquals(Part.entries.toSet(), state(ready.copy(exempt = false, bluetoothOn = false),
+            log("Call answered or ended", "Band did not respond: NO_LINK", "Incoming call")).parts)
+    }
+
+    @Test fun aTappedButtonIsGoneOnceItWouldDoSomethingElse() {
+        val tapped = Tapped(Part.BUTTON, HeadlineAction.TURN_ON_BLUETOOTH)
+        assertTrue(state(ready.copy(bluetoothOn = false)).offers(tapped))
+        assertFalse(state().offers(tapped))
+        assertFalse(state(ready.copy(exempt = false)).offers(tapped))
+        assertTrue(state().offers(Tapped(Part.ADD_WIDGET)))
+        assertFalse(state().offers(Tapped(Part.BACKGROUND)))
+    }
+
+    @Test fun onlyAFailureWithTheSameWordsIsSaidAgain() {
+        val fault = ready.copy(paired = false)
+        val plain = headline(fault)
+        val failed = headline(fault.copy(retry = Retry.FAILED))
+        fun checking(from: Headline) = from.copy(button = HeadlineButton(say(R.string.checking), HeadlineAction.CHECK_PAIRED))
+        assertTrue(failedAgain(checking(failed), failed))
+        // The first failure brings new words, which are read by themselves.
+        assertFalse(failedAgain(checking(plain), failed))
+        assertFalse(failedAgain(failed, checking(failed)))
+        assertFalse(failedAgain(checking(failed), headline(ready)))
+        assertFalse(failedAgain(checking(failed), checking(failed)))
+        assertFalse(failedAgain(failed, failed))
+    }
+
+    @Test fun onlyASecondResultWithTheSameWordsIsSaidAgain() {
+        fun row(error: String?, at: Long) = testRow(BuzzStyle.HARD, null, end(33, error, at))
+        assertTrue(endedAlike(row("BLUETOOTH_OFF", 1), row("BLUETOOTH_OFF", 2)))
+        assertFalse(endedAlike(row("BLUETOOTH_OFF", 1), row("BLUETOOTH_OFF", 1)))
+        assertFalse(endedAlike(row("BLUETOOTH_OFF", 1), row("NO_LINK", 2)))
+        assertFalse(endedAlike(testRow(BuzzStyle.HARD, 0, null), row(null, 2)))
+    }
+
     @Test fun theSwitchShowsTheWishWhateverTheHeadlineSays() {
         val refused = state(ready.copy(missing = setOf(Access.PHONE)))
         assertTrue(refused.on)

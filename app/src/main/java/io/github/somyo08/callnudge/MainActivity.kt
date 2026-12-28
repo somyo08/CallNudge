@@ -191,7 +191,7 @@ class MainActivity : Activity(), MainScreen.Taps {
 
     override fun main(on: Boolean) {
         check = null
-        quietly {
+        fun change() = quietly {
             Prefs.setEnabled(this, on)
             when {
                 !on -> CallWatchService.stop(this)
@@ -199,7 +199,7 @@ class MainActivity : Activity(), MainScreen.Taps {
                 !asking.refusedForGood -> asking.ask()
             }
         }
-        if (on && asking.refusedForGood) screen.showHeadline()
+        if (on && asking.refusedForGood) screen.showHeadline(::change) else change()
     }
 
     override fun headline(action: HeadlineAction) {
@@ -224,13 +224,18 @@ class MainActivity : Activity(), MainScreen.Taps {
     }
 
     private fun startCheck(action: HeadlineAction) {
-        failed = null
-        check = Check(action, headline(readFacts(this).copy(retry = Retry.CHECKING)), SystemClock.uptimeMillis())
+        // As it is on screen, perhaps with the words of an earlier failure.
+        val now = screen.shown?.headline ?: return
+        check = Check(action, now.copy(button = HeadlineButton(say(R.string.checking), action)), SystemClock.uptimeMillis())
     }
 
-    override fun strength(style: BuzzStyle) = quietly {
-        if (style != Prefs.style(this)) Prefs.setStyle(this, style)
-        if (Prefs.ready(this)) LastTest.start(this)
+    override fun strength(style: BuzzStyle) {
+        // Before the test, because the phone keeps still while one runs.
+        if (LastTest.canPlay(this)) screen.play(style)
+        quietly {
+            if (style != Prefs.style(this)) Prefs.setStyle(this, style)
+            if (Prefs.ready(this)) LastTest.start(this)
+        }
     }
 
     override fun tryIt() = when {

@@ -76,6 +76,8 @@ class PeopleListTest {
         assertEquals("1 match", state(words = "ben").matches?.english)
         assertEquals("2 matches", state(words = "e", contacts = Contacts.Found(listOf(ben, sam))).matches?.english)
         assertNull(state(words = "ben", contacts = Contacts.Loading).matches)
+        assertNull(state(words = "ben", contacts = Contacts.Unreadable).matches)
+        assertNull(state(words = "zz", contacts = Contacts.Unreadable).matches)
     }
 
     @Test fun messages() {

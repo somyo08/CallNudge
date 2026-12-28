@@ -90,7 +90,7 @@ READY                                      BLOCKED
 4. **Main switch "Buzz for calls"**, 24 below: a `Switch` whose own text is the row, 72 high, radius 36, fill `surface`, padding 24 start and 20 end, `Text.Strong`. It stays grey when on; only the switch itself fills. On: saves, then starts the service if ready, otherwise asks for permissions. Off: saves and stops the service. It shows the saved wish; the headline tells the truth.
 5. **Strength**, heading "Strength · tap one to feel it". Three `RadioButton`s in a horizontal `RadioGroup`, equal width, 4 apart. Each is a subclass, `PulseOption`, without a button drawable: at least 80 high, padding 12, label at top start, 16 tick at top end when chosen, pulse strip at the bottom. Unchosen: `surface`, corners 24 at the group's outside and 4 inside, `ink` label and bars. Chosen: `ink` fill, all corners 24, `on_ink` label, bars and tick.
    - **The strip is the true rhythm to scale.** It is as wide as the tile minus 24, at most 160, and stands for 1.2 seconds. A bar 3 wide with round ends marks each pulse: Hard every 120 ms (10 bars), Medium every 300 ms (4), Light about every 300 ms (4). Medium and Hard bars are 16 high, Light 8, centred. Compute them from `BuzzStyle.beatMillis ?: 300`, never by hand.
-   - **Tap:** saves the style if it changed, then plays a test, also when it was already chosen. If permissions are missing it only saves. During a test it saves but starts no second test. Use `OnClickListener`, not the group's change listener.
+   - **Tap:** saves the style if it changed, then plays a test, also when it was already chosen. If permissions are missing it only saves. During a test it saves but starts no second test. The phone's tick and the lighting of the bars come only if a test really starts. Use `OnClickListener`, not the group's change listener.
 6. **Test row**, 12 below the tiles, at least 48 high: text at the start (`Text.Small`, may grow), 16 gap, outlined pill at the end (no fill, 1 dp `quiet` outline, `ink` text). A mark, 20 in size with an 8 gap, may stand before the text. Text above the pill, 12 apart and both at the start, when `fontScale` is over 1.15.
 
 | Test state | Pill | Text | Mark |
@@ -138,8 +138,8 @@ Decided by one pure function, `headline(facts: Facts): Headline`, in `Headline.k
 - **Unknown is not a fault.** `paired` and `simCount` are nullable, and null never matches. `simCount` is `activeSubscriptionInfoList?.size`. Any exception gives null.
 - **`paired`:** ask `isAirPaired` only while Bluetooth is on, and accept "false" only if it is still on when the answer comes. Keep the last answer in a process-wide object and use it until a new one arrives.
 - **`startBlocked`** means "not running". After `onResume` or "Try again" has called `start`, treat it as false, and hold back the widget refresh too, until it changes or 1 s has passed. Then draw what is true.
-- **"Check again" and "Try again"** read "Checking…" for at least half a second. If nothing changed, the line becomes "Still no Fitbit Air paired. Pair it in the Google Health app, then come back." or "It still won't start. Calls won't buzz until it does.", until the next return to the app. While the button reads "Checking…", the rest of the headline stays as drawn.
-- **If a control that goes away had focus,** TalkBack focus moves to the headline and keyboard focus to the main switch.
+- **"Check again" and "Try again"** read "Checking…" for at least half a second. If nothing changed, the line becomes "Still no Fitbit Air paired. Pair it in the Google Health app, then come back." or "It still won't start. Calls won't buzz until it does.", until the next return to the app. While the button reads "Checking…", the rest of the headline stays as drawn, also when it already says "Still …".
+- **If a control that goes away had focus,** TalkBack focus moves to the headline and keyboard focus to the main switch. Android clears TalkBack's focus when a question or another screen opens, so remember what was tapped: if that is gone afterwards, focus moves once the window is in front again. On People the same goes for "Allow access" and the chosen mode.
 - **Never shown:** a ringing call (the app gets no redraw when it ends) and "band out of reach" (the link drops for a second about every 31 s; only a call or test can tell).
 
 **Permissions**
@@ -206,7 +206,7 @@ Calm throughout, with one lively moment: the test result. Only a change seen on 
 | # | Trigger | What happens | If interrupted |
 | --- | --- | --- | --- |
 | 1 | A switch, or the headline changes on screen | Thumb slides (built in, 250 ms) and changes size, `effect_fast`. New headline text is set at once and fades from 0.3 to 1, `effect`. Phone, for a switch: `TOGGLE_ON` / `TOGGLE_OFF` | Continues from where it is |
-| 2 | A strength is tapped | Old and new tile: corners `spatial`, fill and tick `effect_fast`. All bars of the new tile drop to 50%, then each lights on its true beat, once, 1.2 s, linear. Phone: `SEGMENT_TICK` at the tap, before the test starts | A new choice leaves all bars lit and starts its own |
+| 2 | A strength is tapped | Old and new tile: corners `spatial`, fill and tick `effect_fast`. Only if a test starts: all bars of the new tile drop to 50%, then each lights on its true beat, once, 1.2 s, linear. Phone: `SEGMENT_TICK` at the tap, before the test starts, and then no `REJECT` within 0.5 s | A new choice leaves all bars lit and starts its own |
 | 3 | Test running for 300 ms | The band icon fades 1 to 0.5 and back, 800 ms each way, repeating | Any end: to 1 in 150 ms, then 4 |
 | 4 | Test ends while on screen | Accepted: tick scales 0.6 to 1, `lively`; text fades, `effect`. Failed: fade only, phone `REJECT`. Stopped or busy: fade only | A new test replaces it at once |
 | 5 | A row or button appears or goes, or the test row changes size | `TransitionManager`, together: `ChangeBounds` `spatial`; `Fade` in 200 ms, out 150 ms | Continues from the current layout |
@@ -272,9 +272,9 @@ SETUP and PERMISSION look the same: "Set up" on small, "Needs permission" on wid
 
 ## 8. Accessibility, large text, landscape
 
-- Titles, section names and day headings are headings. The radio groups are labelled "Strength" and "Who can buzz you".
-- Polite live regions, set only when the text differs: headline, test text, and on People the message row and the match line. Nothing else; never the log.
-- State descriptions of the main switch: "on, calls buzz your band" and "off, calls don't buzz".
+- Titles, section names and day headings are headings. The radio groups are labelled "Strength" and "Who can buzz you" from Android 14 on; before that Android has no such label, and the heading or title above has to do.
+- Polite live regions, set only when the text differs: headline, test text, and on People the message row and the match line. Nothing else; never the log. Set the words first and then the region, and leave the region off for words that focus is about to read, or TalkBack reads them twice. A test result or a failed "Check again" with the same words as before is announced once.
+- The main switch has no state description of its own: Android's "On" and "Off" stay true during a fault, which the headline explains.
 - `PulseOption` reads as its label and caption, "radio button", checked or not, with the click label "choose and feel it". While the test row shows a caption, hide that text from TalkBack, so it is not read twice. The strip is not described.
 - Every target is at least 48 x 48. Keyboard focus shows a 2 dp `ink` ring, 2 outside the shape (parents with `clipChildren` false), but inside the edge on full-width rows, top-bar buttons and tiles, in `on_ink` on the chosen one. Chosen and on always have a mark or position as well as a fill.
 - Nothing has a fixed text height; everything wraps at 200%, and titles may hyphenate. The tiles stack vertically, 4 apart, when `fontScale` is above 1.15, the width is under 360, or a label would not fit beside its tick; "outside" corners are then the top and bottom of the stack.
@@ -297,7 +297,7 @@ SETUP and PERMISSION look the same: "Set up" on small, "Needs permission" on wid
 5. **Test order:** clear `LastTest`, log "Test started", call `SharedAir.test`. In its callback, which uses only the application context, set `LastTest` (code, pulses, `SharedAir.callActive`, whether Bluetooth is off, style, time) and **then** write the closing log line: that write redraws the screen. Keep the saved log texts exactly as they are. A `BUSY` answer can come before `test` returns.
 6. Whether a test runs is `SharedAir.testing` and nothing else: no timeout, no reading of log text. After rotation, resume animation 3 if it is true, and show an old result without motion.
 7. Do not disable a control during a test: it would lose focus. Ignore the tap instead.
-8. Call `beginDelayedTransition` only when visible rows change or the test row changes size, and before setting texts, so that they land in the same layout.
+8. Call `beginDelayedTransition` only when visible rows change or the test row changes size, and before setting texts, so that they land in the same layout. Also for any change while an earlier transition holds back the layout. Leave the column itself out of `ChangeBounds` only: excluded from the whole set, nothing in it would move. A row that is fading out still reports itself visible, so decide from the states, not the views.
 9. People: the header shifts positions by one, so use `getItemAtPosition`. Set `itemsCanFocus` so the header's radios can be reached. Do not use `setEmptyView`: it hides the header. Change only the tapped row, and call `jumpDrawablesToCurrentState()` when binding a row.
 10. Register no back callback. Set `enableOnBackInvokedCallback="true"` on the application.
 

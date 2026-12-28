@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Rect
 import android.os.Build
+import android.os.SystemClock
 import android.text.StaticLayout
 import android.transition.ChangeBounds
 import android.transition.Fade
@@ -13,6 +14,7 @@ import android.transition.TransitionSet
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewTreeObserver
@@ -63,6 +65,12 @@ fun testRow(style: BuzzStyle, runningFor: Long?, end: TestEnd?): TestRow {
 fun beforeNewestCall(log: String): String =
     log.lines().dropWhile { !it.endsWith("  ${Saved.RANG}") }.drop(1).joinToString("\n")
 
+/** The parts of the screen that come and go. */
+enum class Part { ALERT, BUTTON, MISSED, BACKGROUND, ADD_WIDGET }
+
+/** What was tapped; [action] tells one headline button from the next. */
+data class Tapped(val part: Part, val action: HeadlineAction? = null)
+
 /** Everything the main screen shows. Two equal ones look the same. */
 data class ScreenState(
     val headline: Headline,
@@ -78,7 +86,26 @@ data class ScreenState(
     val who: Phrase,
     val recent: Phrase,
     val addWidget: Boolean,
-)
+) {
+    val parts: Set<Part> get() = buildSet {
+        if (headline.state.alert) add(Part.ALERT)
+        if (headline.button != null) add(Part.BUTTON)
+        if (missed != null) add(Part.MISSED)
+        if (background) add(Part.BACKGROUND)
+        if (addWidget) add(Part.ADD_WIDGET)
+    }
+
+    /** Whether what was tapped is still there to tap. */
+    fun offers(tapped: Tapped) =
+        tapped.part in parts && (tapped.part != Part.BUTTON || headline.button?.action == tapped.action)
+}
+
+/** Whether a try ended with the very words it began with: they do not change, so they have to be said again. */
+fun failedAgain(old: Headline, next: Headline) =
+    old.button?.words == say(R.string.checking) && old.copy(button = null) == next.copy(button = null) && old.button != next.button
+
+/** The same for a test, such as a second one with Bluetooth off, which has no "Testing" in between. */
+fun endedAlike(old: TestRow, next: TestRow) = next.endedAt != null && next.endedAt != old.endedAt && next.words == old.words
 
 /** [headline] is given while an older one has to stay on screen; [time] turns a saved time into a shown one. */
 fun screenState(
@@ -107,7 +134,7 @@ class MainScreen(private val c: Context, private val taps: Taps) {
     interface Taps {
         fun main(on: Boolean)
         fun headline(action: HeadlineAction)
-        /** Also for the strength that was chosen already. */
+        /** Also for the strength that was chosen already. If it is going to play, call [play] before it does. */
         fun strength(style: BuzzStyle)
         fun tryIt()
         fun wholeCall(on: Boolean)
@@ -127,13 +154,21 @@ class MainScreen(private val c: Context, private val taps: Taps) {
     private val iconMargin = margin - c.dp(3)
     /** While a switch is set from here, so that it does not count as a tap. */
     private var updating = false
+    /**
+     * The last tap on something that can go. Such taps mostly open another window, and Android then
+     * takes TalkBack's focus away, so that later nothing shows where it was.
+     */
+    private var tapped: Tapped? = null
+    /** While [showHeadline] draws: TalkBack is about to read the headline anyway. */
+    private var headlineNext = false
+    private var tickedAt = 0L
 
     private val alert = icon(R.drawable.ic_alert)
     private val headline = twoLineView(c).apply { isAccessibilityHeading = true }
     private val action = Pill(c, solid = true).apply {
-        setOnClickListener { shown?.headline?.button?.let { taps.headline(it.action) } }
+        setOnClickListener { shown?.headline?.button?.let { tapped = Tapped(Part.BUTTON, it.action); taps.headline(it.action) } }
     }
-    private val missed = LinkRow(c) { taps.history() }
+    private val missed = LinkRow(c) { tapped = Tapped(Part.MISSED); taps.history() }
     private val mainShape = surface(c, c.resources.getDimension(R.dimen.corner_main_switch))
     private val main = switch(taps::main).apply {
         setTextAppearance(R.style.Text_Strong)
@@ -147,11 +182,7 @@ class MainScreen(private val c: Context, private val taps: Taps) {
         PulseOption(c, style).apply {
             id = View.generateViewId()
             // A click, not a change: tapping the chosen one plays it again.
-            setOnClickListener {
-                haptic(it, HapticFeedbackConstants.SEGMENT_TICK)
-                sweep()
-                taps.strength(style)
-            }
+            setOnClickListener { taps.strength(style) }
         }
     }
     private val strengths = strengthGroup()
@@ -163,19 +194,13 @@ class MainScreen(private val c: Context, private val taps: Taps) {
         minHeight = resources.getDimensionPixelSize(R.dimen.row_two_lines)
         touchable(ringInside = true)
     }
-    private val keepRunning = LinkRow(c) { taps.background() }
+    private val keepRunning = LinkRow(c) { tapped = Tapped(Part.BACKGROUND); taps.background() }
     private val who = LinkRow(c) { taps.people() }
     private val recent = LinkRow(c) { taps.history() }
-    private val addWidget = LinkRow(c) { taps.addWidget() }
+    private val addWidget = LinkRow(c) { tapped = Tapped(Part.ADD_WIDGET); taps.addWidget() }
 
-    /** The views that come and go, and when they are there. */
-    private val optional = mapOf<View, (ScreenState) -> Boolean>(
-        alert to { it.headline.state.alert },
-        action to { it.headline.button != null },
-        missed to { it.missed != null },
-        keepRunning to { it.background },
-        addWidget to { it.addWidget },
-    )
+    private val optional = mapOf(
+        Part.ALERT to alert, Part.BUTTON to action, Part.MISSED to missed, Part.BACKGROUND to keepRunning, Part.ADD_WIDGET to addWidget)
 
     private val column = LinearLayout(c).apply {
         orientation = LinearLayout.VERTICAL
@@ -218,14 +243,17 @@ class MainScreen(private val c: Context, private val taps: Taps) {
     fun draw(next: ScreenState, seen: Boolean) {
         val old = shown
         shown = next
-        val leaving = optional.filter { (view, wanted) -> view.visibility == View.VISIBLE && !wanted(next) }.keys
         if (next != old) {
             val move = seen && old != null
-            if (move && (rowsChange(next) || testRowResizes(old.test, next.test))) animateLayout()
-            // Its own words come with the focus that moves there.
-            val readingMoves = leaving.any { it.isAccessibilityFocused }
-            if (leaving.any { it.isFocused }) main.requestFocus()
-            drawHeadline(old?.headline, next.headline, move, spoken = !readingMoves)
+            val leaving = old?.parts.orEmpty() - next.parts
+            val tapGone = tapped?.let { !next.offers(it) } ?: false
+            if (tapGone) tapped = null
+            // Back from another window, the reading place is lost. Later the wearer may have chosen a new one.
+            val toHeadline = leaving.any { optional.getValue(it).isAccessibilityFocused } || (tapGone && (!seen || !root.holdsReading()))
+            if (leaving.any { optional.getValue(it).isFocused }) main.requestFocus()
+
+            if (move && (old.parts != next.parts || testRowResizes(old.test, next.test) || layoutMoves())) animateLayout()
+            drawHeadline(old?.headline, next.headline, move, spoken = !toHeadline && !headlineNext)
             next.missed?.let { missed.show(c.getString(R.string.last_call_missed), it.text(c)) }
             drawTest(old?.test, next.test, move)
             if (old?.wholeCallLine != next.wholeCallLine)
@@ -234,15 +262,14 @@ class MainScreen(private val c: Context, private val taps: Taps) {
             who.show(c.getString(R.string.people_title), next.who.text(c))
             recent.show(c.getString(R.string.history_title), next.recent.text(c))
             if (next.addWidget) addWidget.show(c.getString(R.string.add_widget))
-            optional.forEach { (view, wanted) -> show(view, wanted(next)) }
-            if (readingMoves) headline.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+            optional.forEach { (part, view) -> show(view, part in next.parts) }
+            if (toHeadline) headline.readHere()
         }
         // Outside the comparison: a tap changes these views by itself.
         updating = true
         if (main.isChecked != next.on) main.isChecked = next.on
         if (whole.isChecked != next.wholeCall) whole.isChecked = next.wholeCall
         updating = false
-        describeMain(next.on)
         val chosen = tiles.first { it.style == next.style }
         if (!chosen.isChecked) strengths.check(chosen.id)
         if (!seen) root.jumpDrawablesToCurrentState()
@@ -256,11 +283,20 @@ class MainScreen(private val c: Context, private val taps: Taps) {
         tiles.forEach { it.raise(raised) }
     }
 
-    /** Brings the headline on screen and moves both kinds of focus there. */
-    fun showHeadline() {
+    /** Makes a [change], if there is one, then brings the headline on screen and moves both kinds of focus there. */
+    fun showHeadline(change: () -> Unit = {}) {
+        headlineNext = true
+        try { change() } finally { headlineNext = false }
         if (Motion.allowed) root.smoothScrollTo(0, 0) else root.scrollTo(0, 0)
-        headline.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        headline.readHere()
         if (!root.isInTouchMode) action.requestFocus()
+    }
+
+    /** For a strength that is about to play on the band: felt in the hand and lit in its rhythm. */
+    fun play(style: BuzzStyle) {
+        haptic(root, HapticFeedbackConstants.SEGMENT_TICK)
+        tickedAt = SystemClock.uptimeMillis()
+        tiles.first { it.style == style }.sweep()
     }
 
     /** From onPause: everything takes its final state, and nothing is left to run. */
@@ -275,10 +311,9 @@ class MainScreen(private val c: Context, private val taps: Taps) {
 
     private fun drawHeadline(old: Headline?, next: Headline, move: Boolean, spoken: Boolean) {
         if (old?.title != next.title || old.line != next.line) {
-            headline.accessibilityLiveRegion = if (spoken) View.ACCESSIBILITY_LIVE_REGION_POLITE else View.ACCESSIBILITY_LIVE_REGION_NONE
-            headline.text = twoLines(c, next.title.text(c), next.line.text(c), Type.TITLE, Type.BODY_QUIET, c.dp(8))
+            headline.setWords(twoLines(c, next.title.text(c), next.line.text(c), Type.TITLE, Type.BODY_QUIET, c.dp(8)), spoken)
             if (move) headlineFade.play()
-        }
+        } else if (move && spoken && failedAgain(old, next)) sayAgain(headline)
         // A button that goes keeps its words while it fades.
         if (next.button != null && old?.button?.words != next.button.words) action.text = next.button.words.text(c)
     }
@@ -289,9 +324,8 @@ class MainScreen(private val c: Context, private val taps: Taps) {
         if (old?.words != next.words) {
             // Each strength says its caption itself, so TalkBack would read it twice.
             testWords.importantForAccessibility = if (next.isCaption) View.IMPORTANT_FOR_ACCESSIBILITY_NO else View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            testWords.accessibilityLiveRegion = if (next.isCaption) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
-            testWords.text = next.words.text(c)
-        }
+            testWords.setWords(next.words.text(c), spoken = !next.isCaption)
+        } else if (move && endedAlike(old, next)) sayAgain(testWords)
         val started = next.running && old?.running != true
         val ended = next.endedAt != null && next.endedAt != old?.endedAt
         if (next.running) {
@@ -301,7 +335,8 @@ class MainScreen(private val c: Context, private val taps: Taps) {
         if (!move) return
         if (ended) {
             testFade.play()
-            if (next.failed) haptic(root, HapticFeedbackConstants.REJECT)
+            // A test that fails at once belongs to the tap that has just been felt.
+            if (next.failed && SystemClock.uptimeMillis() - tickedAt > SAME_TAP_MILLIS) haptic(root, HapticFeedbackConstants.REJECT)
         }
         if (started || ended) afterLayout {
             // The scroll view does not count its own padding, where the system bars are.
@@ -309,19 +344,20 @@ class MainScreen(private val c: Context, private val taps: Taps) {
         }
     }
 
-    private fun describeMain(on: Boolean) {
-        val words = c.getString(if (on) R.string.main_switch_on else R.string.main_switch_off)
-        if (main.stateDescription != words) main.stateDescription = words
-    }
+    /** Without asking the view first: while it fades out it still says it is visible. */
+    private fun show(view: View, visible: Boolean) { view.visibility = if (visible) View.VISIBLE else View.GONE }
 
-    private fun show(view: View, visible: Boolean) {
-        val wanted = if (visible) View.VISIBLE else View.GONE
-        if (view.visibility != wanted) view.visibility = wanted
-    }
+    /** For words that stay the same, about which a live region is silent. */
+    @Suppress("DEPRECATION")
+    private fun sayAgain(view: TextView) = view.announceForAccessibility(view.text)
 
     // Motion
 
-    private fun rowsChange(next: ScreenState) = optional.any { (view, wanted) -> (view.visibility == View.VISIBLE) != wanted(next) }
+    /**
+     * Whether an earlier change is still under way. Android holds back the layout meanwhile, so
+     * anything new has to join in, or it would show in its old place and size until the end.
+     */
+    private fun layoutMoves() = listOf(column, test, mark.parent as ViewGroup).any { it.isLayoutSuppressed }
 
     /** Whether the row's parts will need other room: the pill and the mark by what they show, the words by their lines. */
     private fun testRowResizes(old: TestRow, next: TestRow): Boolean {
@@ -333,15 +369,15 @@ class MainScreen(private val c: Context, private val taps: Taps) {
         StaticLayout.Builder.obtain(words, 0, words.length, testWords.paint, testWords.width).build().lineCount
 
     private fun animateLayout() {
-        if (!Motion.allowed) return
+        if (!Motion.allowed) return TransitionManager.endTransitions(column)
         fun timed(what: Transition, curve: Motion.Curve) =
             what.apply { duration = curve.millis(c); interpolator = curve.of(c) }
         TransitionManager.beginDelayedTransition(column, TransitionSet()
-            .addTransition(timed(ChangeBounds(), Motion.Curve.SPATIAL))
+            // Not the column itself: the page scrolls by its height, which must be the final one. Said
+            // to the whole set, this would leave out everything in the column too.
+            .addTransition(timed(ChangeBounds().excludeTarget(column, true), Motion.Curve.SPATIAL))
             .addTransition(timed(Fade(Fade.IN), Motion.Curve.EFFECT))
-            .addTransition(timed(Fade(Fade.OUT), Motion.Curve.EFFECT_FAST))
-            // Not the column itself: the page scrolls by its height, which must be the final one.
-            .excludeTarget(column, true))
+            .addTransition(timed(Fade(Fade.OUT), Motion.Curve.EFFECT_FAST)))
     }
 
     private fun showMark(mark: Mark) {
@@ -447,7 +483,6 @@ class MainScreen(private val c: Context, private val taps: Taps) {
         isSaveEnabled = false
         setOnCheckedChangeListener { view, on ->
             if (updating) return@setOnCheckedChangeListener
-            if (view === main) describeMain(on)
             haptic(view, if (on) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.TOGGLE_OFF)
             change(on)
         }
@@ -506,4 +541,6 @@ class MainScreen(private val c: Context, private val taps: Taps) {
         addView(words, if (largeText) LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT) else LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         addView(tryIt, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { if (largeText) topMargin = c.dp(12) else marginStart = c.dp(16) })
     }
+
+    private companion object { const val SAME_TAP_MILLIS = 500L }
 }
