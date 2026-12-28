@@ -34,6 +34,7 @@ class CallWatchService : Service() {
     private val bluetoothOn = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) warmUp()
+            NudgeWidget.refresh(context)
         }
     }
 
@@ -64,15 +65,19 @@ class CallWatchService : Service() {
             startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } catch (e: RuntimeException) {
             Prefs.addLog(this, "Could not start: ${e.javaClass.simpleName}")
+            Prefs.setStartBlocked(this, true)
             stopSelf()
             return START_NOT_STICKY
         }
+        Prefs.setStartBlocked(this, false)
         if (!Prefs.enabled(this) || !Prefs.ready(this)) {
+            NudgeWidget.refresh(this)
             stopSelf()
             return START_NOT_STICKY
         }
         if (!started) {
             started = true
+            running = true
             registerReceiver(bluetoothOn, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), RECEIVER_NOT_EXPORTED)
             getSystemService(SubscriptionManager::class.java)
                 .addOnSubscriptionsChangedListener(mainExecutor, simListener)
@@ -82,6 +87,7 @@ class CallWatchService : Service() {
         }
         SharedAir.watchLink(this)
         warmUp()
+        NudgeWidget.refresh(this)
         return START_STICKY
     }
 
@@ -160,6 +166,7 @@ class CallWatchService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         if (started) {
             started = false
             getSystemService(SubscriptionManager::class.java).removeOnSubscriptionsChangedListener(simListener)
@@ -180,7 +187,7 @@ class CallWatchService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "watch")
             .setSmallIcon(R.drawable.ic_buzz)
-            .setContentTitle("Fitbit Air will buzz for calls")
+            .setContentTitle(getString(R.string.notification_title))
             .setContentIntent(open)
             .setOngoing(true)
             .build()
@@ -189,6 +196,10 @@ class CallWatchService : Service() {
     companion object {
         private const val RECHECK_MILLIS = 20_000L
 
+        /** Whether the service is watching for calls in this process. */
+        var running = false
+            private set
+
         fun start(c: Context) {
             if (!Prefs.enabled(c) || !Prefs.ready(c)) return
             try {
@@ -196,6 +207,7 @@ class CallWatchService : Service() {
             } catch (e: IllegalStateException) {
                 // Android refused a start from the background.
                 Prefs.addLog(c, "Android blocked a background start. Open the app once.")
+                if (!running) Prefs.setStartBlocked(c, true)
             }
         }
         fun stop(c: Context) { c.stopService(Intent(c, CallWatchService::class.java)) }

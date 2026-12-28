@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#FFFFFF</color>
+    <color name="surface">#F2F2F2</color>
+    <color name="ink">#111111</color>
+    <color name="quiet">#505050</color>
+    <color name="on_ink">#FFFFFF</color>
+    <color name="on_ink_quiet">#C4C4C4</color>
+    <color name="edge">#858585</color>
+    <color name="hairline">#DADADA</color>
+    <color name="ripple">#1A111111</color>
+    <color name="ripple_on_ink">#33FFFFFF</color>
+</resources>

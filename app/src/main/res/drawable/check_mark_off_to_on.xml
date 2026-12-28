@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="20dp" android:height="20dp" android:viewportWidth="20" android:viewportHeight="20">
+            <path android:name="box" android:pathData="M4,1H16A3,3 0 0 1 19,4V16A3,3 0 0 1 16,19H4A3,3 0 0 1 1,16V4A3,3 0 0 1 4,1Z"
+                android:fillColor="@color/ink" android:fillAlpha="0" android:strokeColor="@color/quiet" android:strokeWidth="2" />
+            <path android:name="tick" android:pathData="M5.33,10.33L8.67,13.67L14.67,7" android:trimPathEnd="0"
+                android:strokeColor="@color/on_ink" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        </vector>
+    </aapt:attr>
+    <target android:name="box">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:duration="@integer/effect_fast" android:interpolator="@interpolator/effect_fast" />
+                <objectAnimator android:propertyName="strokeColor" android:valueFrom="@color/quiet" android:valueTo="@color/ink" android:valueType="colorType"
+                    android:duration="@integer/effect_fast" android:interpolator="@interpolator/effect_fast" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="tick">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:duration="@integer/effect_fast" android:interpolator="@interpolator/effect_fast" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

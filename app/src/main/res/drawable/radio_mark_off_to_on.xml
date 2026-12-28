@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="20dp" android:height="20dp" android:viewportWidth="20" android:viewportHeight="20">
+            <path android:name="ring" android:pathData="M10,1A9,9 0 1 0 10,19A9,9 0 1 0 10,1Z" android:strokeColor="@color/quiet" android:strokeWidth="2" />
+            <path android:name="dot" android:pathData="M10,5A5,5 0 1 0 10,15A5,5 0 1 0 10,5Z" android:fillColor="@color/ink" android:fillAlpha="0" />
+        </vector>
+    </aapt:attr>
+    <target android:name="ring">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeColor" android:valueFrom="@color/quiet" android:valueTo="@color/ink" android:valueType="colorType"
+                    android:duration="@integer/effect_fast" android:interpolator="@interpolator/effect_fast" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="dot">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:duration="@integer/effect_fast" android:interpolator="@interpolator/effect_fast" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

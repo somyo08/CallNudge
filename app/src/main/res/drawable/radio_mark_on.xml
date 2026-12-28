@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="20dp" android:height="20dp" android:viewportWidth="20" android:viewportHeight="20">
+    <path android:name="ring" android:pathData="M10,1A9,9 0 1 0 10,19A9,9 0 1 0 10,1Z" android:strokeColor="@color/ink" android:strokeWidth="2" />
+    <path android:name="dot" android:pathData="M10,5A5,5 0 1 0 10,15A5,5 0 1 0 10,5Z" android:fillColor="@color/ink" android:fillAlpha="1" />
+</vector>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The space between a row's words and its box. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:start="16dp" android:drawable="@drawable/check_mark" />
+</layer-list>

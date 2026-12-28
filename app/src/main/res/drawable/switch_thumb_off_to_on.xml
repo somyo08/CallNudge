@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="32dp" android:height="32dp" android:viewportWidth="32" android:viewportHeight="32">
+            <group android:name="size" android:pivotX="16" android:pivotY="16" android:scaleX="0.5714" android:scaleY="0.5714">
+                <path android:name="disc" android:pathData="M16,2A14,14 0 1 0 16,30A14,14 0 1 0 16,2Z" android:fillColor="@color/quiet" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="size">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0.5714" android:valueTo="0.8571" android:valueType="floatType"
+                    android:duration="@integer/effect_fast" android:interpolator="@interpolator/effect_fast" />
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.5714" android:valueTo="0.8571" android:valueType="floatType"
+                    android:duration="@integer/effect_fast" android:interpolator="@interpolator/effect_fast" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="disc">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillColor" android:valueFrom="@color/quiet" android:valueTo="@color/on_ink" android:valueType="colorType"
+                    android:duration="@integer/effect_fast" android:interpolator="@interpolator/effect_fast" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

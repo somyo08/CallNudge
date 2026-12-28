@@ -1,1 +1,199 @@
-<resources><string name="app_name">CallNudge</string></resources>
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CallNudge</string>
+
+    <!-- Used on several screens -->
+    <string name="pair_and">%1$s and %2$s</string>
+    <string name="words_and_time">%1$s, %2$s</string>
+    <string name="allow_access">Allow access</string>
+    <string name="open_settings">Open settings</string>
+    <string name="try_again">Try again</string>
+    <string name="back">Back</string>
+    <string name="access_phone">Phone</string>
+    <string name="access_nearby">Nearby devices</string>
+    <string name="access_call_log">Call logs</string>
+    <string name="access_contacts">Contacts</string>
+
+    <!-- Main screen: headline -->
+    <string name="setup_title">Feel calls on your wrist</string>
+    <string name="setup_line">Android will ask for %1$s, to %2$s. Notifications are optional.</string>
+    <string name="setup_button">Turn on</string>
+    <string name="permission_title">Needs permission</string>
+    <string name="permission_line">Allow %1$s so CallNudge can %2$s.</string>
+    <string name="refused_line">Allow %1$s in Android\'s settings, under Permissions.</string>
+    <string name="purpose_phone">notice calls</string>
+    <string name="purpose_nearby">reach your band</string>
+    <string name="off_title">Off</string>
+    <string name="off_line">Calls won\'t buzz your Fitbit Air.</string>
+    <string name="not_running_title">Not watching for calls</string>
+    <string name="not_running_line">Calls won\'t buzz until it starts.</string>
+    <string name="not_running_still">It still won\'t start. Calls won\'t buzz until it does.</string>
+    <string name="bluetooth_off_title">Bluetooth is off</string>
+    <string name="bluetooth_off_line">CallNudge needs it to reach your band.</string>
+    <string name="bluetooth_off_button">Turn on Bluetooth</string>
+    <string name="not_paired_title">No Fitbit Air paired</string>
+    <string name="not_paired_line">Pair it in the Google Health app, then come back.</string>
+    <string name="not_paired_still">Still no Fitbit Air paired. Pair it in the Google Health app, then come back.</string>
+    <string name="check_again">Check again</string>
+    <string name="checking">Checking…</string>
+    <string name="no_sim_title">No active SIM</string>
+    <string name="no_sim_line">Put in a SIM or turn one on. Internet calls don\'t buzz.</string>
+    <string name="nobody_title">Choose someone to start</string>
+    <string name="nobody_line">Until you do, no call will buzz.</string>
+    <string name="nobody_button">Choose people</string>
+    <string name="restricted_title">Android limits CallNudge</string>
+    <string name="restricted_line">Calls may not buzz. In settings, open Battery and allow background use.</string>
+    <string name="no_caller_access_title">Buzzing for everyone</string>
+    <string name="no_caller_access_line">To pick people, allow Call logs and Contacts. They stay on this phone.</string>
+    <string name="ready_title">Ready for calls</string>
+    <string name="not_exempt_line">Android may stop CallNudge to save battery. Then calls won\'t buzz.</string>
+    <string name="not_exempt_button">Let it keep running</string>
+    <string name="ready_everyone">Your band buzzes when this phone rings. Internet calls, like WhatsApp, don\'t count.</string>
+    <string name="ready_only_one">Only the person you chose can buzz your band.</string>
+    <string name="ready_only_many">Only the %1$d people you chose can buzz your band.</string>
+    <string name="ready_except_one">Everyone except the person you chose can buzz your band.</string>
+    <string name="ready_except_many">Everyone except the %1$d people you chose can buzz your band.</string>
+    <string name="ready_except_none">Everyone can buzz your band until you choose who can\'t.</string>
+
+    <!-- Main screen: last call and main switch -->
+    <string name="last_call_missed">Your last call didn\'t buzz</string>
+    <string name="main_switch">Buzz for calls</string>
+    <string name="main_switch_on">on, calls buzz your band</string>
+    <string name="main_switch_off">off, calls don\'t buzz</string>
+
+    <!-- Main screen: strength and test -->
+    <string name="strength">Strength</string>
+    <string name="strength_heading">Strength · tap one to feel it</string>
+    <string name="strength_click">choose and feel it</string>
+    <string name="caption_light">Uses your band\'s own strength setting.</string>
+    <string name="caption_medium">Strong pulses, about 3 a second.</string>
+    <string name="caption_hard">Strong pulses, about 8 a second.</string>
+    <string name="try_it">Try it</string>
+    <string name="testing">Testing…</string>
+    <string name="test_reaching">Reaching your band.</string>
+    <string name="test_slow">Still working. This can take up to a minute.</string>
+
+    <!-- Main screen: whole call and links -->
+    <string name="whole_call">Keep buzzing until I answer</string>
+    <string name="whole_call_eco">Buzzes for 3 seconds, then briefly every 3 seconds.</string>
+    <string name="whole_call_on">Buzzes until the phone stops ringing.</string>
+    <string name="whole_call_off">Stops after 5 seconds at most.</string>
+    <string name="background">Keep working in the background</string>
+    <string name="background_line">Without this, Android may stop it and calls won\'t buzz.</string>
+    <string name="who_everyone">Everyone</string>
+    <string name="who_only_one">Only 1 person</string>
+    <string name="who_only_many">Only %1$d people</string>
+    <string name="who_except_one">Everyone except 1 person</string>
+    <string name="who_except_many">Everyone except %1$d people</string>
+    <string name="none_chosen">None chosen yet</string>
+    <string name="who_no_access">Everyone buzzes until you allow Call logs and Contacts.</string>
+    <string name="no_recent_calls">No recent calls</string>
+    <string name="add_widget">Add to home screen</string>
+
+    <!-- Results of a test -->
+    <string name="test_stopped_for_call">Stopped for a call.</string>
+    <string name="test_accepted">Your band got the buzz. If you didn\'t feel it, wear it tighter or try Hard.</string>
+    <string name="test_accepted_hard">Your band got the buzz. If you didn\'t feel it, wear it tighter.</string>
+    <string name="test_stopped_early">The test stopped early.</string>
+    <string name="test_busy">Something else is using the band. Try again shortly.</string>
+    <string name="test_bluetooth_off">Bluetooth is off.</string>
+    <string name="test_no_link">Couldn\'t reach your Fitbit Air. Keep it close and try again.</string>
+    <string name="test_not_paired">No Fitbit Air is paired. Pair it in Google Health.</string>
+    <string name="test_no_permission">Allow Nearby devices first.</string>
+    <string name="test_dropped">The connection dropped. Try again.</string>
+    <string name="test_no_reply">Your Fitbit Air didn\'t answer. Try again.</string>
+    <string name="test_air_busy">Your Fitbit Air is busy, perhaps syncing. Try again shortly.</string>
+    <string name="test_unconfirmed">It may have buzzed, but the band didn\'t confirm.</string>
+    <string name="test_unreadable">CallNudge couldn\'t read the band\'s answer. Try again. A band update may have broken it.</string>
+    <string name="test_unsupported">This phone isn\'t supported.</string>
+    <string name="test_unknown">The test didn\'t work. For the code, open Recent activity and tap Details.</string>
+
+    <!-- Why a call did not buzz -->
+    <string name="missed_no_link">The band was out of reach</string>
+    <string name="missed_bluetooth_off">Bluetooth was off</string>
+    <string name="missed_not_found">Bluetooth was off, or no band was paired</string>
+    <string name="missed_other">The band didn\'t answer</string>
+
+    <!-- Recent activity -->
+    <string name="history_title">Recent activity</string>
+    <string name="history_line">The last 30 events. They never say who called.</string>
+    <string name="history_empty">Nothing yet</string>
+    <string name="details_show">Details</string>
+    <string name="details_hide">Hide details</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="earlier">Earlier</string>
+    <string name="log_rang">Phone rang</string>
+    <string name="log_restarted">Restarted during a call</string>
+    <string name="log_ended">Ringing stopped</string>
+    <string name="log_buzzed">Buzzed for a call</string>
+    <string name="log_buzzed_nothing">Ringing stopped before the next buzz</string>
+    <string name="log_lost">Buzzed for a call, then lost the band</string>
+    <string name="log_missed_no_link">Didn\'t buzz: the band was out of reach</string>
+    <string name="log_missed_bluetooth_off">Didn\'t buzz: Bluetooth was off</string>
+    <string name="log_missed_not_found">Didn\'t buzz: Bluetooth was off, or no band was paired</string>
+    <string name="log_missed_other">Didn\'t buzz: the band didn\'t answer</string>
+    <string name="log_skipped">Didn\'t buzz: you chose this for the caller</string>
+    <string name="log_unknown_caller">Caller unknown, so it buzzed</string>
+    <string name="log_strength_back">Band set back to its own strength</string>
+    <string name="log_start_stopped">Android stopped CallNudge from starting</string>
+    <string name="log_start_blocked">Android blocked a start in the background</string>
+    <string name="log_phone_access">Phone access was missing</string>
+    <string name="log_already_stopped">Ringing had already stopped</string>
+    <string name="log_test_accepted">Test: your band got the buzz</string>
+    <string name="log_test_stopped">Test stopped early</string>
+    <string name="log_test_failed">Test: %1$s</string>
+
+    <!-- People -->
+    <string name="people_title">Who can buzz you</string>
+    <string name="mode_everyone">Everyone</string>
+    <string name="mode_only">Only some people</string>
+    <string name="mode_except">Everyone except some people</string>
+    <string name="count_only">%1$d chosen</string>
+    <string name="count_except">%1$d won\'t buzz you</string>
+    <string name="people_no_access">Everyone buzzes until you allow Call logs and Contacts. They stay on this phone.</string>
+    <string name="search_hint">Search names or numbers</string>
+    <string name="search_clear">Clear search</string>
+    <string name="match_one">1 match</string>
+    <string name="match_many">%1$d matches</string>
+    <string name="contact_gone">No longer in your contacts</string>
+    <string name="contacts_loading">Loading contacts…</string>
+    <string name="contacts_none">No contacts with a phone number.</string>
+    <string name="contacts_no_match">No match for “%1$s”.</string>
+    <string name="contacts_unreadable">Couldn\'t read your contacts.</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_version">CallNudge %1$s</string>
+    <string name="about_limits">What it can\'t do</string>
+    <string name="about_limits_sim">Only SIM calls count, not WhatsApp or other internet calls.</string>
+    <string name="about_limits_delay">The buzz starts about 1 to 4 seconds after the phone rings, and a long call can have a gap of a few seconds.</string>
+    <string name="about_limits_answer">You can\'t answer or reject a call from the band.</string>
+    <string name="about_privacy">Privacy</string>
+    <string name="about_privacy_text">CallNudge has no internet permission, so it can\'t send anything anywhere. Your settings, the people you choose and the last 30 events stay on this phone and out of backups.</string>
+    <string name="about_good_to_know">Good to know</string>
+    <string name="about_good_to_know_text">This is a hobby project, not made or approved by Google or Fitbit. An update to the band can break it. Don\'t rely on it in an emergency.</string>
+    <string name="about_app_settings">Permissions and app settings</string>
+    <string name="licences">Licences</string>
+
+    <!-- Notification -->
+    <string name="notification_title">Watching for calls</string>
+
+    <!-- Widget -->
+    <string name="widget_description">Turn call buzzing on or off</string>
+    <string name="widget_on">On</string>
+    <string name="widget_on_strength">On · %1$s</string>
+    <string name="widget_off">Off</string>
+    <string name="widget_setup">Set up</string>
+    <string name="widget_permission">Needs permission</string>
+    <string name="widget_not_running">Not running</string>
+    <string name="widget_bluetooth_off">Bluetooth off</string>
+    <string name="widget_not_paired">No band paired</string>
+    <string name="widget_no_sim">No SIM</string>
+    <string name="widget_nobody">No one chosen</string>
+    <string name="widget_restricted">May not buzz</string>
+    <string name="widget_say_on">CallNudge. Call buzzing is on. Turns it off.</string>
+    <string name="widget_say_off">CallNudge. Call buzzing is off. Turns it on.</string>
+    <string name="widget_say_opens_app">CallNudge. %1$s. Opens the app.</string>
+    <string name="widget_say_opens_bluetooth">CallNudge. %1$s. Opens Bluetooth settings.</string>
+</resources>

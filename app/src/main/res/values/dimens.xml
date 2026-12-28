@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Text: size and line. -->
+    <dimen name="title">36sp</dimen>
+    <dimen name="title_line">44sp</dimen>
+    <dimen name="body">16sp</dimen>
+    <dimen name="body_line">24sp</dimen>
+    <dimen name="small">14sp</dimen>
+    <dimen name="small_line">20sp</dimen>
+
+    <!-- Text on the widget only. -->
+    <dimen name="widget_state">20sp</dimen>
+    <dimen name="widget_state_line">24sp</dimen>
+    <dimen name="widget_state_low">14sp</dimen>
+    <dimen name="widget_state_low_line">20sp</dimen>
+    <dimen name="widget_name">12sp</dimen>
+    <dimen name="widget_name_line">16sp</dimen>
+    <dimen name="widget_text_min">10sp</dimen>
+
+    <!-- Layout. -->
+    <dimen name="page_margin">24dp</dimen>
+    <dimen name="content_max">560dp</dimen>
+    <dimen name="gap_section">40dp</dimen>
+    <dimen name="gap_section_after_row">32dp</dimen>
+    <dimen name="gap_heading">12dp</dimen>
+    <dimen name="row">56dp</dimen>
+    <dimen name="row_two_lines">72dp</dimen>
+    <dimen name="row_padding">12dp</dimen>
+    <dimen name="bar">56dp</dimen>
+    <dimen name="touch">48dp</dimen>
+    <dimen name="main_switch">72dp</dimen>
+    <dimen name="tile">80dp</dimen>
+
+    <!-- Corners. -->
+    <dimen name="corner">24dp</dimen>
+    <dimen name="corner_pressed">12dp</dimen>
+    <dimen name="corner_inner">4dp</dimen>
+    <dimen name="corner_main_switch">36dp</dimen>
+</resources>

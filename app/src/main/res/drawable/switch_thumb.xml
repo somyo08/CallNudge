@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Switch is at least two thumbs wide, less their padding: 6 here and in the track makes it 52, with 20 of travel. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:paddingLeft="6dp" android:paddingRight="6dp">
+    <item android:drawable="@drawable/switch_thumb_states" />
+</layer-list>

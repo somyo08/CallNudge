@@ -22,10 +22,24 @@ object Prefs {
         prefs(c).unregisterOnSharedPreferenceChangeListener(listener)
 
     fun enabled(c: Context) = prefs(c).getBoolean("enabled", false)
-    fun setEnabled(c: Context, on: Boolean) = prefs(c).edit().putBoolean("enabled", on).apply()
+    fun setEnabled(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean("enabled", on).apply { if (!on) remove("startBlocked") }.apply()
+        NudgeWidget.refresh(c)
+    }
+
+    /** Whether Android refused the last start, so that nothing watches for calls although it should. */
+    fun startBlocked(c: Context) = prefs(c).getBoolean("startBlocked", false)
+    fun setStartBlocked(c: Context, blocked: Boolean) {
+        if (blocked == startBlocked(c)) return
+        prefs(c).edit().putBoolean("startBlocked", blocked).apply()
+        NudgeWidget.refresh(c)
+    }
 
     fun style(c: Context) = BuzzStyle.fromSaved(prefs(c).getString("style", null))
-    fun setStyle(c: Context, style: BuzzStyle) = prefs(c).edit().putString("style", style.name).apply()
+    fun setStyle(c: Context, style: BuzzStyle) {
+        prefs(c).edit().putString("style", style.name).apply()
+        NudgeWidget.refresh(c)
+    }
 
     /** Pauses between bursts save the band's battery. [BuzzRhythm.ECO] unless something else was saved. */
     fun rhythm(c: Context) = BuzzRhythm.fromSaved(prefs(c).getString("rhythm", null))
@@ -64,15 +78,29 @@ object Prefs {
 
     fun mode(c: Context): BuzzMode =
         runCatching { BuzzMode.valueOf(prefs(c).getString("mode", null)!!) }.getOrDefault(BuzzMode.EVERYONE)
-    fun setMode(c: Context, mode: BuzzMode) = prefs(c).edit().putString("mode", mode.name).apply()
+    fun setMode(c: Context, mode: BuzzMode) {
+        prefs(c).edit().putString("mode", mode.name).apply()
+        NudgeWidget.refresh(c)
+    }
 
     fun people(c: Context): List<Person> = Person.decode(prefs(c).getString("people", "").orEmpty())
-    fun setPeople(c: Context, people: List<Person>) = prefs(c).edit().putString("people", Person.encode(people)).apply()
+    fun setPeople(c: Context, people: List<Person>) {
+        prefs(c).edit().putString("people", Person.encode(people)).apply()
+        NudgeWidget.refresh(c)
+    }
 
     /** Only needed when some callers should not buzz. */
     val callerPermissions = arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS)
     fun canSeeCallers(c: Context) =
         callerPermissions.all { c.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    /** How the last questions for a group of permissions ended. */
+    fun refusal(c: Context, group: AccessGroup) =
+        Refusal(prefs(c).getInt("refused${group.name}", 0), prefs(c).getBoolean("refusedForGood${group.name}", false))
+    fun setRefusal(c: Context, group: AccessGroup, refusal: Refusal) {
+        if (refusal == refusal(c, group)) return
+        prefs(c).edit().putInt("refused${group.name}", refusal.silent).putBoolean("refusedForGood${group.name}", refusal.forGood).apply()
+    }
 
     fun log(c: Context): String = prefs(c).getString("log", "").orEmpty()
     fun addLog(c: Context, line: String) {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A 20 square with corners of 4; the tick draws itself. -->
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/on" android:state_checked="true" android:drawable="@drawable/check_mark_on" />
+    <item android:id="@+id/off" android:drawable="@drawable/check_mark_off" />
+    <transition android:fromId="@id/off" android:toId="@id/on" android:reversible="true" android:drawable="@drawable/check_mark_off_to_on" />
+</animated-selector>

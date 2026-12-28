@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The thumb: 24 when on, 16 when off, 28 while pressed, in a 32 square. -->
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/on_pressed" android:state_pressed="true" android:state_checked="true" android:drawable="@drawable/switch_thumb_on_pressed" />
+    <item android:id="@+id/off_pressed" android:state_pressed="true" android:drawable="@drawable/switch_thumb_off_pressed" />
+    <item android:id="@+id/on" android:state_checked="true" android:drawable="@drawable/switch_thumb_on" />
+    <item android:id="@+id/off" android:drawable="@drawable/switch_thumb_off" />
+    <transition android:fromId="@id/off" android:toId="@id/on" android:reversible="true" android:drawable="@drawable/switch_thumb_off_to_on" />
+    <transition android:fromId="@id/off" android:toId="@id/off_pressed" android:reversible="true" android:drawable="@drawable/switch_thumb_off_to_off_pressed" />
+    <transition android:fromId="@id/on" android:toId="@id/on_pressed" android:reversible="true" android:drawable="@drawable/switch_thumb_on_to_on_pressed" />
+    <transition android:fromId="@id/off_pressed" android:toId="@id/on_pressed" android:reversible="true" android:drawable="@drawable/switch_thumb_off_pressed_to_on_pressed" />
+    <transition android:fromId="@id/off_pressed" android:toId="@id/on" android:reversible="true" android:drawable="@drawable/switch_thumb_off_pressed_to_on" />
+</animated-selector>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Milliseconds; each goes with the curve of the same name in res/interpolator. -->
+    <integer name="spatial">350</integer>
+    <integer name="lively">350</integer>
+    <integer name="effect_fast">150</integer>
+    <integer name="effect">200</integer>
+</resources>

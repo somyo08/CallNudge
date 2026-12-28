@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A radio button draws its mark at its very edge, so the side margin of a full-width row is in the mark. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:start="@dimen/page_margin" android:drawable="@drawable/radio_mark" />
+</layer-list>

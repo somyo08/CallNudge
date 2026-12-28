@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- How words look: for text appearances and spans. -->
+    <style name="Text.Title" parent="@android:style/TextAppearance.DeviceDefault">
+        <item name="android:textSize">@dimen/title</item>
+        <item name="android:textFontWeight">500</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:letterSpacing">-0.02</item>
+    </style>
+    <style name="Text.Body" parent="@android:style/TextAppearance.DeviceDefault">
+        <item name="android:textSize">@dimen/body</item>
+        <item name="android:textFontWeight">400</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+    <style name="Text.Body.Quiet" parent="@android:style/TextAppearance.DeviceDefault">
+        <item name="android:textSize">@dimen/body</item>
+        <item name="android:textFontWeight">400</item>
+        <item name="android:textColor">@color/quiet</item>
+    </style>
+    <style name="Text.Strong" parent="@android:style/TextAppearance.DeviceDefault">
+        <item name="android:textSize">@dimen/body</item>
+        <item name="android:textFontWeight">500</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+    <style name="Text.Small" parent="@android:style/TextAppearance.DeviceDefault">
+        <item name="android:textSize">@dimen/small</item>
+        <item name="android:textFontWeight">400</item>
+        <item name="android:textColor">@color/quiet</item>
+        <item name="android:fontFeatureSettings">"tnum"</item>
+    </style>
+    <style name="Text.Section" parent="@android:style/TextAppearance.DeviceDefault">
+        <item name="android:textSize">@dimen/small</item>
+        <item name="android:textFontWeight">500</item>
+        <item name="android:textColor">@color/quiet</item>
+    </style>
+
+    <!-- The same with their line height: for whole text views. -->
+    <style name="View.Title" parent="">
+        <item name="android:textAppearance">@style/Text.Title</item>
+        <item name="android:lineHeight">@dimen/title_line</item>
+        <item name="android:hyphenationFrequency">normal</item>
+        <item name="android:breakStrategy">high_quality</item>
+    </style>
+    <style name="View.Body" parent="">
+        <item name="android:textAppearance">@style/Text.Body</item>
+        <item name="android:lineHeight">@dimen/body_line</item>
+    </style>
+    <style name="View.Body.Quiet" parent="">
+        <item name="android:textAppearance">@style/Text.Body.Quiet</item>
+        <item name="android:lineHeight">@dimen/body_line</item>
+    </style>
+    <style name="View.Strong" parent="">
+        <item name="android:textAppearance">@style/Text.Strong</item>
+        <item name="android:lineHeight">@dimen/body_line</item>
+    </style>
+    <style name="View.Small" parent="">
+        <item name="android:textAppearance">@style/Text.Small</item>
+        <item name="android:lineHeight">@dimen/small_line</item>
+    </style>
+    <style name="View.Section" parent="">
+        <item name="android:textAppearance">@style/Text.Section</item>
+        <item name="android:lineHeight">@dimen/small_line</item>
+    </style>
+
+    <!-- For words from twoLines(), whose spans carry the line heights. -->
+    <style name="View.TwoLines" parent="">
+        <item name="android:textAppearance">@style/Text.Body</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:hyphenationFrequency">normal</item>
+        <item name="android:breakStrategy">high_quality</item>
+    </style>
+    <style name="View.Row" parent="View.TwoLines">
+        <item name="android:minHeight">@dimen/row</item>
+        <item name="android:gravity">center_vertical|start</item>
+        <item name="android:paddingTop">@dimen/row_padding</item>
+        <item name="android:paddingBottom">@dimen/row_padding</item>
+        <item name="android:paddingStart">@dimen/page_margin</item>
+        <item name="android:paddingEnd">@dimen/page_margin</item>
+    </style>
+    <style name="View.Row.Link" parent="View.Row">
+        <!-- 7 less than the margin: the chevron's own space, so that its tip meets the text edge. -->
+        <item name="android:paddingEnd">17dp</item>
+        <item name="android:drawableEnd">@drawable/ic_chevron</item>
+        <item name="android:drawableTint">@color/quiet</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- Controls. They name no parent style, so nothing of the phone maker's look gets in. -->
+    <style name="Control" parent="">
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical|start</item>
+    </style>
+    <style name="Control.Switch">
+        <item name="android:textAppearance">@style/Text.Body</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:track">@drawable/switch_track</item>
+        <item name="android:thumb">@drawable/switch_thumb</item>
+        <item name="android:switchMinWidth">52dp</item>
+        <item name="android:switchPadding">16dp</item>
+        <item name="android:showText">false</item>
+        <item name="android:minHeight">@dimen/row</item>
+        <item name="android:paddingTop">@dimen/row_padding</item>
+        <item name="android:paddingBottom">@dimen/row_padding</item>
+        <item name="android:paddingStart">@dimen/page_margin</item>
+        <item name="android:paddingEnd">@dimen/page_margin</item>
+    </style>
+    <style name="Control.Radio">
+        <item name="android:textAppearance">@style/Text.Body</item>
+        <item name="android:lineHeight">@dimen/body_line</item>
+        <item name="android:button">@drawable/radio_mark_row</item>
+        <item name="android:minHeight">@dimen/row</item>
+        <item name="android:paddingTop">@dimen/row_padding</item>
+        <item name="android:paddingBottom">@dimen/row_padding</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">@dimen/page_margin</item>
+    </style>
+    <style name="Control.Pill">
+        <item name="android:textAppearance">@style/Text.Strong</item>
+        <item name="android:lineHeight">@dimen/body_line</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">@dimen/touch</item>
+        <item name="android:minWidth">@dimen/touch</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+    </style>
+    <style name="Control.TextButton" parent="Control.Pill">
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+    </style>
+    <style name="Control.IconButton">
+        <item name="android:minHeight">@dimen/touch</item>
+        <item name="android:minWidth">@dimen/touch</item>
+        <item name="android:scaleType">center</item>
+    </style>
+</resources>
