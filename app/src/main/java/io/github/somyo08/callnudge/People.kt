@@ -31,7 +31,7 @@ object People {
     fun all(c: Context): List<Person> {
         val found = linkedMapOf<String, Person>()
         c.contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.LOOKUP_KEY, Phone.DISPLAY_NAME, Phone.NUMBER),
-            null, null, "${Phone.DISPLAY_NAME} COLLATE LOCALIZED")?.use { q ->
+            null, null, "${Phone.DISPLAY_NAME} COLLATE LOCALIZED").let { checkNotNull(it) { "No answer from the contacts" } }.use { q ->
             while (q.moveToNext()) {
                 val key = q.getString(0) ?: continue
                 val number = q.getString(2) ?: continue
