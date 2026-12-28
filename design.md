@@ -166,13 +166,14 @@ People, Recent activity and About are **separate activities**, `exported="false"
 | 020 7946 0018                            [ ]  |  number only if two people share a name
 ```
 - **Structure:** one `ListView`. Its header holds the title, 8, the radios (56 high, circle at the start, 16 gap), 8, and the count line. With "Everyone" the list has no rows, and contacts are not read.
-- **Choosing a mode** saves at once. A list mode without caller access asks for it, also at once when opened from headline 10 (once per opening).
+- **Choosing a mode** saves at once. A list mode without caller access asks for it, also at once when the screen opens in that state, as from headline 10. It asks like this once per opening; after that only the button does.
 - **Without caller access** the screen stays open. In place of count, search and list: "Everyone buzzes until you allow Call logs and Contacts. They stay on this phone." and an outlined pill "Allow access", or "Open settings" if refused for good. Check again on each return.
 - **Count line,** only-chosen mode: "{n} chosen"; except mode: "{n} won't buzz you"; nobody: "None chosen yet". It changes at each tick without motion.
-- **Search:** `surface`, 48 high, radius 24, hint in `quiet`, no keyboard until touched. The clear button ("Clear search") shows only with text and returns focus to the field. When the words change, scroll the header away. While searching, a fixed line under the bar says "1 match" or "{n} matches"; its text is set 1 s after the last key.
+- **Search:** `surface`, 48 high, radius 24, hint in `quiet`, no keyboard until touched. The clear button ("Clear search") shows only with text and returns focus to the field. When the words change, scroll the header away. While searching, a fixed line under the bar says "1 match" or "{n} matches"; its text is set 1 s after the last key. With "0 matches", TalkBack reads this line only, not the message row, which changes at every key.
 - **Rows:** one `CheckedTextView` each, names wrap. A tick is saved at once and the row stays put. Those chosen when the list loaded come first. A chosen person missing from the contacts stays, with "No longer in your contacts".
 - **Messages** are a row just below the header: "Loading contacts…"; "No contacts with a phone number."; "No match for “{words}”."; "Couldn't read your contacts." with an outlined pill "Try again". In the last case the chosen people are still listed, so that they can be unticked, without "No longer in your contacts".
 - **Rotation** keeps the words, the loaded list, its order and the scroll position.
+- **Files:** `PeopleList.kt` (pure: order, search, what shows), `PeopleScreen.kt` (draws it), `Page.kt` (what these three screens share).
 
 ### Recent activity (`HistoryActivity`)
 - Title "Recent activity", line "The last 30 events. They never say who called." Text button "Details" / "Hide details" at the end of the top bar, 48 high, `Text.Strong`.
@@ -181,6 +182,7 @@ People, Recent activity and About are **separate activities**, `exported="false"
 - "Phone rang", "Ringing stopped", "Test started" and "Watching for calls" show only with details on, and so does "Didn't buzz: {reason}" if that same call buzzed after all.
 - Details also adds seconds to the time and the original saved message, codes included, as a second line.
 - Nothing to show: "Nothing yet". Updates live, without motion or announcement. Words are in Appendix B; saved lines never change.
+- **Files:** `HistoryScreen.kt` draws it.
 - Saved times have no year: take the latest one that is not in the future. If a time cannot be read, show it as saved under the heading "Earlier".
 
 ### About (`AboutActivity`)
@@ -188,7 +190,7 @@ Title "About", line "CallNudge {versionName}". Section headings with `Text.Body`
 - **What it can't do:** "Only SIM calls count, not WhatsApp or other internet calls." "The buzz starts about 1 to 4 seconds after the phone rings, and a long call can have a gap of a few seconds." "You can't answer or reject a call from the band."
 - **Privacy:** "CallNudge has no internet permission, so it can't send anything anywhere. Your settings, the people you choose and the last 30 events stay on this phone and out of backups."
 - **Good to know:** "This is a hobby project, not made or approved by Google or Fitbit. An update to the band can break it. Don't rely on it in an emergency."
-- Rows: "Permissions and app settings" (app details) and "Licences": the same activity with an extra and the title "Licences", showing `assets/licences.txt` in a list, one item per paragraph.
+- Rows: "Permissions and app settings" (app details) and "Licences": the same activity with an extra and the title "Licences", showing `assets/licences.txt` in a list, one item per paragraph, without the file's own line wrapping and heading marks (`Licences.kt`, pure). `AboutScreens.kt` draws both.
 
 ## 6. Motion
 
