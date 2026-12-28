@@ -1,47 +1,55 @@
 package io.github.somyo08.callnudge
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Bundle
 import android.view.ContextThemeWrapper
-import android.view.View
 import android.view.WindowInsetsController
 
-/** The screens that the extra "screen" can name. */
-private val screens: Map<String, (PreviewActivity) -> View> = mapOf(
-    "main" to { it.mainScreen() },
-    // The previews of People, Recent activity and About belong here, each made from
-    // it.variant, it.night and it.fontScale.
+/** The screens that the extra "screen" can name. Each sets the activity's content itself. */
+private val screens: Map<String, (PreviewActivity) -> Unit> = mapOf(
+    "main" to { it.showMain() },
+    "people" to { previewPeople(it, it.variant ?: "everyone") },
+    "history" to { previewHistory(it, it.variant ?: "normal") },
+    "about" to { previewAbout(it) },
+    "licences" to { previewLicences(it) },
+    "widget" to { it.setContentView(widgetPreview(it, it.variant ?: "small", it.night, it.fontScale)) },
 )
 
 /**
  * Shows a screen in any state, for screenshots: with made-up facts, saving nothing and starting
- * nothing. The extras "night" and "fontScale" stand in for the phone's settings. Sending new extras
- * to an open main screen changes it before your eyes, with its motion.
+ * nothing. The extras "night" and "fontScale" stand in for the phone's settings on every screen.
+ * New extras sent to an open main screen change it before your eyes, with its motion.
  */
 class PreviewActivity : Activity() {
-    val variant get() = intent.getStringExtra("variant").orEmpty()
+    val variant get() = intent.getStringExtra("variant")
     val night get() = if (intent.hasExtra("night")) intent.getBooleanExtra("night", false) else null
     val fontScale get() = if (intent.hasExtra("fontScale")) intent.getFloatExtra("fontScale", 1f) else null
     private var main: MainScreen? = null
-    /** What the main screen was built for; a change of these needs a new one. */
-    private var look: List<Any?> = emptyList()
+    /** The activity's own look with the wanted theme and text size; null until the extras are known. */
+    private var styled: Context? = null
+
+    override fun getResources(): Resources = styled?.resources ?: super.getResources()
+    override fun getTheme(): Resources.Theme = styled?.theme ?: super.getTheme()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
-        drawEdgeToEdge()
         show()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        fun look() = listOf(screen, night, fontScale)
+        val before = look()
         setIntent(intent)
         val open = main
-        if (open == null || look != wantedLook()) return show()
-        open.raise(intent.getBooleanExtra("contrast", raisedContrast(this)))
+        if (open == null || look() != before) return show()
+        open.raise(contrast())
         open.draw(mainState(), seen = true)
     }
 
@@ -51,33 +59,32 @@ class PreviewActivity : Activity() {
         super.onPause()
     }
 
-    private fun wantedLook() = listOf(intent.getStringExtra("screen") ?: "main", night, fontScale)
+    private val screen get() = intent.getStringExtra("screen") ?: "main"
+    private fun contrast() = intent.getBooleanExtra("contrast", raisedContrast(this))
 
     private fun show() {
         main?.still()
         main = null
-        look = wantedLook()
-        val name = look.first()
-        setContentView(requireNotNull(screens[name]) { "No screen \"$name\", only ${screens.keys}" }(this))
-        val c = context()
-        window.decorView.setBackgroundColor(c.getColor(R.color.page))
+        styled = ContextThemeWrapper(baseContext, R.style.Theme_CallNudge).apply {
+            applyOverrideConfiguration(Configuration().apply {
+                night?.let { uiMode = if (it) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO }
+                this@PreviewActivity.fontScale?.let { fontScale = it }
+            })
+        }
+        requireNotNull(screens[screen]) { "No screen \"$screen\", only ${screens.keys}" }(this)
+        window.decorView.setBackgroundColor(getColor(R.color.page))
         val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        window.insetsController?.setSystemBarsAppearance(if (c.resources.getBoolean(R.bool.dark_bar_icons)) bars else 0, bars)
+        window.insetsController?.setSystemBarsAppearance(if (resources.getBoolean(R.bool.dark_bar_icons)) bars else 0, bars)
     }
 
-    /** This activity with the wanted theme and text size. */
-    fun context() = ContextThemeWrapper(this, R.style.Theme_CallNudge).apply {
-        applyOverrideConfiguration(Configuration().apply {
-            night?.let { uiMode = if (it) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO }
-            this@PreviewActivity.fontScale?.let { fontScale = it }
-        })
+    fun showMain() {
+        val new = MainScreen(this, NoTaps)
+        main = new
+        drawEdgeToEdge()
+        setContentView(new.root)
+        new.raise(contrast())
+        new.draw(mainState(), seen = false)
     }
-
-    fun mainScreen(): View = MainScreen(context(), NoTaps).also {
-        main = it
-        it.raise(intent.getBooleanExtra("contrast", raisedContrast(this)))
-        it.draw(mainState(), seen = false)
-    }.root
 
     private fun mainState(): ScreenState {
         val facts = facts(choice("state", HeadlineState.READY))

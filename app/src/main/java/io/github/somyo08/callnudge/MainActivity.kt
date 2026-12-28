@@ -211,8 +211,8 @@ class MainActivity : Activity(), MainScreen.Taps {
             }
             HeadlineAction.CHECK_PAIRED -> { startCheck(action); refresh(); askPaired() }
             HeadlineAction.TURN_ON_BLUETOOTH -> open(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-            HeadlineAction.PEOPLE -> open(Intent(this, PeopleActivity::class.java).putExtra(ASK_FOR_CALLERS, true))
-            HeadlineAction.APP_SETTINGS -> open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ownPackage()))
+            HeadlineAction.PEOPLE -> people()
+            HeadlineAction.APP_SETTINGS -> open(AboutActivity.appSettings(this))
             HeadlineAction.ASK_EXEMPTION -> background()
         }
     }
@@ -237,7 +237,7 @@ class MainActivity : Activity(), MainScreen.Taps {
 
     /** Without this exemption Android may refuse to restart the watcher when a call arrives. */
     @SuppressLint("BatteryLife")
-    override fun background() = open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, ownPackage()),
+    override fun background() = open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)),
         Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
 
     override fun people() = open(Intent(this, PeopleActivity::class.java))
@@ -252,18 +252,15 @@ class MainActivity : Activity(), MainScreen.Taps {
         ?.let { it.isRequestPinAppWidgetSupported && it.getAppWidgetIds(widget()).isEmpty() } ?: false
 
     private fun widget() = ComponentName(this, NudgeWidget::class.java)
-    private fun ownPackage() = Uri.parse("package:$packageName")
 
     /** The first of [choices] that this phone has. A second quick tap does not open it twice. */
     private fun open(vararg choices: Intent) {
         choices.any { runCatching { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.isSuccess }
     }
 
-    companion object {
-        /** For [PeopleActivity]: ask for Call logs and Contacts at once, if they are missing. */
-        const val ASK_FOR_CALLERS = "askForCallers"
-        private const val START_WAIT_MILLIS = 1_000L
-        private const val CHECK_MILLIS = 500L
-        private const val CALL_LOOK_MILLIS = 1_000L
+    private companion object {
+        const val START_WAIT_MILLIS = 1_000L
+        const val CHECK_MILLIS = 500L
+        const val CALL_LOOK_MILLIS = 1_000L
     }
 }

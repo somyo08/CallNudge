@@ -91,7 +91,7 @@ READY                                      BLOCKED
 5. **Strength**, heading "Strength · tap one to feel it". Three `RadioButton`s in a horizontal `RadioGroup`, equal width, 4 apart. Each is a subclass, `PulseOption`, without a button drawable: at least 80 high, padding 12, label at top start, 16 tick at top end when chosen, pulse strip at the bottom. Unchosen: `surface`, corners 24 at the group's outside and 4 inside, `ink` label and bars. Chosen: `ink` fill, all corners 24, `on_ink` label, bars and tick.
    - **The strip is the true rhythm to scale.** It is as wide as the tile minus 24, at most 96, and stands for 1.2 seconds. A bar 3 wide with round ends marks each pulse: Hard every 120 ms (10 bars), Medium every 300 ms (4), Light about every 300 ms (4). Medium and Hard bars are 16 high, Light 8, centred. Compute them from `BuzzStyle.beatMillis ?: 300`, never by hand.
    - **Tap:** saves the style if it changed, then plays a test, also when it was already chosen. If permissions are missing it only saves. During a test it saves but starts no second test. Use `OnClickListener`, not the group's change listener.
-6. **Test row**, 12 below the tiles, at least 48 high: text at the start (`Text.Small`, may grow), 16 gap, outlined pill at the end (no fill, 1 dp `quiet` outline, `ink` text). A mark, 20 in size with an 8 gap, may stand before the text. Text above the pill when `fontScale` is over 1.15.
+6. **Test row**, 12 below the tiles, at least 48 high: text at the start (`Text.Small`, may grow), 16 gap, outlined pill at the end (no fill, 1 dp `quiet` outline, `ink` text). A mark, 20 in size with an 8 gap, may stand before the text. Text above the pill, 12 apart and both at the start, when `fontScale` is over 1.15.
 
 | Test state | Pill | Text | Mark |
 | --- | --- | --- | --- |
@@ -277,7 +277,7 @@ SETUP and PERMISSION look the same: "Set up" on small, "Needs permission" on wid
 - State descriptions of the main switch: "on, calls buzz your band" and "off, calls don't buzz".
 - `PulseOption` reads as its label and caption, "radio button", checked or not, with the click label "choose and feel it". While the test row shows a caption, hide that text from TalkBack, so it is not read twice. The strip is not described.
 - Every target is at least 48 x 48. Keyboard focus shows a 2 dp `ink` ring, 2 outside the shape (parents with `clipChildren` false), but inside the edge on full-width rows, top-bar buttons and tiles, in `on_ink` on the chosen one. Chosen and on always have a mark or position as well as a fill.
-- Nothing has a fixed text height; everything wraps at 200%, and titles may hyphenate. The tiles stack vertically, 4 apart, when `fontScale` is above 1.15 or the width is under 360; "outside" corners are then the top and bottom of the stack.
+- Nothing has a fixed text height; everything wraps at 200%, and titles may hyphenate. The tiles stack vertically, 4 apart, when `fontScale` is above 1.15, the width is under 360, or a label would not fit beside its tick; "outside" corners are then the top and bottom of the stack.
 - Edge to edge: pad for system bars and display cutout, on People also the keyboard, with `clipToPadding` false. On Android 12 to 14 call `setDecorFitsSystemWindows(false)`.
 - Landscape is the same single column. `supportsRtl` true, start and end everywhere, back and chevron mirrored; the strip always runs left to right.
 
