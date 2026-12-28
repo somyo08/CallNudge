@@ -142,23 +142,23 @@ data class WidgetState(
     val on: Boolean,
     val alert: Boolean,
     val text: Phrase,
-    /** [text] with the strength, for the widths where it fits. */
-    val textWithStrength: Phrase,
+    /** The longer words, for where they fit: with the strength, or what is missing. */
+    val longText: Phrase,
     val tap: WidgetTap,
     val smallDescription: Phrase,
     val wideDescription: Phrase,
 )
 
 fun widgetState(headline: Headline, style: BuzzStyle): WidgetState {
-    fun alert(words: Int, tap: WidgetTap = WidgetTap.OPEN_APP): WidgetState {
-        val spoken = say(if (tap == WidgetTap.BLUETOOTH_SETTINGS) R.string.widget_say_opens_bluetooth else R.string.widget_say_opens_app, say(words))
-        return WidgetState(on = false, alert = true, say(words), say(words), tap, spoken, spoken)
+    fun alert(words: Int, longWords: Int = words, tap: WidgetTap = WidgetTap.OPEN_APP): WidgetState {
+        fun spoken(words: Int) =
+            say(if (tap == WidgetTap.BLUETOOTH_SETTINGS) R.string.widget_say_opens_bluetooth else R.string.widget_say_opens_app, say(words))
+        return WidgetState(on = false, alert = true, say(words), say(longWords), tap, spoken(words), spoken(longWords))
     }
     return when (headline.state) {
-        HeadlineState.SETUP -> alert(R.string.widget_setup)
-        HeadlineState.PERMISSION -> alert(R.string.widget_permission)
+        HeadlineState.SETUP, HeadlineState.PERMISSION -> alert(R.string.widget_setup, R.string.widget_permission)
         HeadlineState.NOT_RUNNING -> alert(R.string.widget_not_running)
-        HeadlineState.BLUETOOTH_OFF -> alert(R.string.widget_bluetooth_off, WidgetTap.BLUETOOTH_SETTINGS)
+        HeadlineState.BLUETOOTH_OFF -> alert(R.string.widget_bluetooth_off, tap = WidgetTap.BLUETOOTH_SETTINGS)
         HeadlineState.NOT_PAIRED -> alert(R.string.widget_not_paired)
         HeadlineState.NO_SIM -> alert(R.string.widget_no_sim)
         HeadlineState.NOBODY -> alert(R.string.widget_nobody)

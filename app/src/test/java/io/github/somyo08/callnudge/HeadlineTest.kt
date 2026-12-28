@@ -172,14 +172,21 @@ class HeadlineTest {
     private fun widget(state: HeadlineState, style: BuzzStyle = BuzzStyle.HARD) = widgetState(headline(causes.getValue(state)(ready)), style)
 
     @Test fun widgetAlerts() {
-        mapOf(SETUP to "Set up", PERMISSION to "Needs permission", NOT_RUNNING to "Not running", NOT_PAIRED to "No band paired",
+        mapOf(NOT_RUNNING to "Not running", NOT_PAIRED to "No band paired",
             NO_SIM to "No SIM", NOBODY to "No one chosen", RESTRICTED to "May not buzz").forEach { (state, words) ->
             val shown = widget(state)
-            assertEquals(words, shown.text.english); assertEquals(words, shown.textWithStrength.english)
+            assertEquals(words, shown.text.english); assertEquals(words, shown.longText.english)
             assertTrue(shown.alert); assertFalse(shown.on)
             assertEquals(WidgetTap.OPEN_APP, shown.tap)
             assertEquals("CallNudge. $words. Opens the app.", shown.smallDescription.english)
             assertEquals(shown.smallDescription, shown.wideDescription)
+        }
+        listOf(SETUP, PERMISSION).map(::widget).forEach { shown ->
+            assertEquals("Set up", shown.text.english); assertEquals("Needs permission", shown.longText.english)
+            assertTrue(shown.alert); assertFalse(shown.on)
+            assertEquals(WidgetTap.OPEN_APP, shown.tap)
+            assertEquals("CallNudge. Set up. Opens the app.", shown.smallDescription.english)
+            assertEquals("CallNudge. Needs permission. Opens the app.", shown.wideDescription.english)
         }
         val bluetooth = widget(BLUETOOTH_OFF)
         assertEquals("Bluetooth off", bluetooth.text.english)
@@ -190,7 +197,7 @@ class HeadlineTest {
 
     @Test fun widgetOff() {
         val shown = widget(OFF)
-        assertEquals("Off", shown.text.english); assertEquals("Off", shown.textWithStrength.english)
+        assertEquals("Off", shown.text.english); assertEquals("Off", shown.longText.english)
         assertFalse(shown.alert); assertFalse(shown.on)
         assertEquals(WidgetTap.TURN_ON, shown.tap)
         assertEquals("CallNudge. Call buzzing is off. Turns it on.", shown.smallDescription.english)
@@ -200,7 +207,7 @@ class HeadlineTest {
     @Test fun widgetOn() = listOf(NO_CALLER_ACCESS, NOT_EXEMPT, READY).forEach { state ->
         BuzzStyle.entries.forEach { style ->
             val shown = widget(state, style)
-            assertEquals("On", shown.text.english); assertEquals("On · ${style.label}", shown.textWithStrength.english)
+            assertEquals("On", shown.text.english); assertEquals("On · ${style.label}", shown.longText.english)
             assertFalse(shown.alert); assertTrue(shown.on)
             assertEquals(WidgetTap.TURN_OFF, shown.tap)
             assertEquals("CallNudge. Call buzzing is on. Turns it off.", shown.smallDescription.english)

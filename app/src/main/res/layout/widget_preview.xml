@@ -1,6 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder until the widget is built. -->
+<!-- For the widget picker: widget_small.xml when on. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
-    android:layout_height="match_parent" />
+    android:layout_height="match_parent"
+    android:accessibilityLiveRegion="polite"
+    android:background="@drawable/widget_filled"
+    android:contentDescription="@string/app_name">
+    <ImageView
+        android:id="@+id/widget_icon"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="13dp"
+        android:layout_marginTop="16dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_stat_callnudge"
+        android:tint="@color/on_ink" />
+    <LinearLayout
+        android:id="@+id/widget_words"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="40dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:importantForAccessibility="noHideDescendants"
+        android:orientation="vertical">
+        <TextView android:id="@+id/widget_state" style="@style/View.WidgetLine.State" android:text="@string/widget_on" android:textColor="@color/on_ink" />
+        <TextView android:id="@+id/widget_name" style="@style/View.WidgetLine.Name" android:textColor="@color/on_ink_quiet" />
+    </LinearLayout>
+</FrameLayout>

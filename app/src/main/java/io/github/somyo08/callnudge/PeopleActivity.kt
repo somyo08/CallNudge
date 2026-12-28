@@ -1,90 +1,136 @@
 package io.github.somyo08.callnudge
 
 import android.app.Activity
+import android.content.Context
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowInsets
-import android.widget.ArrayAdapter
-import android.widget.CheckedTextView
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ListView
-import android.widget.TextView
+import android.os.Handler
+import android.os.Looper
 import kotlin.concurrent.thread
 
-/** A searchable list of contacts to tick. Chosen people come first; each tick is saved at once. */
-class PeopleActivity : Activity() {
-    private var everyone = emptyList<Person>()
-    private var shown = emptyList<Person>()
-    private val chosen = linkedMapOf<String, Person>()
-    private lateinit var search: EditText
-    private lateinit var empty: TextView
-    private lateinit var adapter: ArrayAdapter<Person>
+/** Who can buzz the band: everyone, or a list of contacts to tick. Each choice is saved at once. */
+class PeopleActivity : Activity(), PeopleScreen.Actions {
+    private lateinit var screen: PeopleScreen
+    private lateinit var asking: Asking
+    private var reading: Reading? = null
+    /** Whether the permission question has come up by itself since this screen was opened. */
+    private var asked = false
+    /** Where the list was before a rotation, until there is a list again. */
+    private var place: Pair<Int, Int>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        actionBar?.setDisplayHomeAsUpEnabled(true)
-        Prefs.people(this).forEach { chosen[it.key] = it }
-        search = EditText(this).apply { hint = "Search contacts"; isSingleLine = true }
-        empty = TextView(this).apply { text = "Loading contacts…"; textSize = 16f }
-        adapter = object : ArrayAdapter<Person>(this, android.R.layout.simple_list_item_multiple_choice) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
-                (super.getView(position, convertView, parent) as CheckedTextView).apply {
-                    val person = getItem(position)!!
-                    text = person.name
-                    isChecked = person.key in chosen
+        asking = Asking(this, AccessGroup.CALLERS, savedInstanceState)
+        @Suppress("DEPRECATION")
+        reading = lastNonConfigurationInstance as? Reading
+        screen = PeopleScreen(this, this)
+        savedInstanceState?.run {
+            asked = getBoolean("asked")
+            place = getInt("position") to getInt("top")
+            screen.restore(getString("words").orEmpty(), getBoolean("typing"))
+        }
+        draw()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        asking.forgetIfAllowed()
+        screen.raise(raisedContrast(this))
+        reading?.changed = ::draw
+        if (asking.waiting) return
+        draw()
+        askOnce()
+    }
+
+    override fun onPause() {
+        reading?.changed = {}
+        screen.settle()
+        Motion.finishAll()
+        super.onPause()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        asking.save(outState)
+        val (position, top) = place ?: screen.place
+        outState.putInt("position", position)
+        outState.putInt("top", top)
+        outState.putBoolean("asked", asked)
+        outState.putString("words", screen.words)
+        outState.putBoolean("typing", screen.typing)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRetainNonConfigurationInstance(): Any? = reading
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        asking.answered(requestCode, permissions)
+        draw()
+    }
+
+    override fun choose(mode: BuzzMode) {
+        if (mode == Prefs.mode(this)) return
+        Prefs.setMode(this, mode)
+        // If it asks, the answer draws.
+        if (!askOnce()) draw(moves = true)
+    }
+
+    override fun allowAccess() {
+        if (asking.refusedForGood) startActivity(AboutActivity.appSettings(this))
+        else { asked = true; asking.ask() }
+    }
+
+    override fun typed() = draw()
+
+    override fun tick(person: Person) {
+        Prefs.setPeople(this, toggled(Prefs.people(this), person))
+        draw()
+    }
+
+    override fun readAgain() { reading?.start(); draw() }
+
+    private fun needsAccess() = Prefs.mode(this) != BuzzMode.EVERYONE && !Prefs.canSeeCallers(this)
+
+    /** Asks without a tap on the button that says so, but only once: after a refusal that would be a nuisance. */
+    private fun askOnce(): Boolean {
+        if (asked || !needsAccess() || asking.refusedForGood) return false
+        asked = true
+        asking.ask()
+        return true
+    }
+
+    private fun draw() = draw(moves = false)
+
+    private fun draw(moves: Boolean) {
+        val mode = Prefs.mode(this)
+        val visible = Prefs.canSeeCallers(this)
+        // With "Everyone" there is no reason to look at the contacts.
+        if (mode != BuzzMode.EVERYONE && visible && reading == null)
+            reading = Reading(applicationContext).also { it.changed = ::draw; it.start() }
+        val contacts = reading?.contacts ?: Contacts.Loading
+        screen.show(peopleState(mode, visible, asking.refusedForGood, Prefs.people(this), contacts,
+            reading?.listed.orEmpty(), screen.words.trim()), moves)
+        if (reading == null || contacts != Contacts.Loading) place?.let { place = null; screen.place = it }
+    }
+
+    /** The contacts as read once, kept through rotation together with their order. Main thread only. */
+    private class Reading(private val app: Context) {
+        var contacts: Contacts = Contacts.Loading
+            private set
+        var listed = emptyList<PersonRow>()
+            private set
+        var changed: () -> Unit = {}
+
+        fun start() {
+            contacts = Contacts.Loading
+            listed = emptyList()
+            thread {
+                val found = runCatching { Contacts.Found(People.all(app)) }.getOrDefault(Contacts.Unreadable)
+                Handler(Looper.getMainLooper()).post {
+                    contacts = found
+                    listed = listPeople(found, Prefs.people(app))
+                    changed()
                 }
-        }
-        val list = ListView(this).apply {
-            adapter = this@PeopleActivity.adapter
-            setOnItemClickListener { _, _, position, _ -> toggle(shown[position]) }
-        }
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(search); addView(empty)
-            addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-            setOnApplyWindowInsetsListener { v, insets ->
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-                v.setPadding(pad + bars.left, bars.top, pad + bars.right, bars.bottom)
-                insets
             }
-        })
-        search.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) = show()
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-        })
-        thread {
-            val found = runCatching { People.all(applicationContext) }.getOrDefault(emptyList())
-            runOnUiThread { if (!isDestroyed) loaded(found) }
         }
     }
-
-    private fun loaded(found: List<Person>) {
-        // Someone deleted from contacts stays listed, so they can still be unticked.
-        val gone = chosen.values.filter { p -> found.none { it.key == p.key } }
-        val (first, rest) = (gone + found).partition { it.key in chosen }
-        everyone = first + rest
-        show()
-    }
-
-    private fun show() {
-        val words = search.text.toString().trim()
-        shown = everyone.filter { p -> p.name.contains(words, ignoreCase = true) || p.numbers.any { words in it } }
-        adapter.clear(); adapter.addAll(shown)
-        empty.text = "No contacts found"
-        empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
-    }
-
-    private fun toggle(person: Person) {
-        if (chosen.remove(person.key) == null) chosen[person.key] = person
-        Prefs.setPeople(this, chosen.values.toList())
-        adapter.notifyDataSetChanged()
-    }
-
-    override fun onNavigateUp(): Boolean { finish(); return true }
 }

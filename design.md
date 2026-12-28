@@ -166,13 +166,14 @@ People, Recent activity and About are **separate activities**, `exported="false"
 | 020 7946 0018                            [ ]  |  number only if two people share a name
 ```
 - **Structure:** one `ListView`. Its header holds the title, 8, the radios (56 high, circle at the start, 16 gap), 8, and the count line. With "Everyone" the list has no rows, and contacts are not read.
-- **Choosing a mode** saves at once. A list mode without caller access asks for it, also at once when opened from headline 10 (once per opening).
+- **Choosing a mode** saves at once. A list mode without caller access asks for it, also at once when the screen opens in that state, as from headline 10. It asks like this once per opening; after that only the button does.
 - **Without caller access** the screen stays open. In place of count, search and list: "Everyone buzzes until you allow Call logs and Contacts. They stay on this phone." and an outlined pill "Allow access", or "Open settings" if refused for good. Check again on each return.
 - **Count line,** only-chosen mode: "{n} chosen"; except mode: "{n} won't buzz you"; nobody: "None chosen yet". It changes at each tick without motion.
-- **Search:** `surface`, 48 high, radius 24, hint in `quiet`, no keyboard until touched. The clear button ("Clear search") shows only with text and returns focus to the field. When the words change, scroll the header away. While searching, a fixed line under the bar says "1 match" or "{n} matches"; its text is set 1 s after the last key.
+- **Search:** `surface`, 48 high, radius 24, hint in `quiet`, no keyboard until touched. The clear button ("Clear search") shows only with text and returns focus to the field. When the words change, scroll the header away. While searching, a fixed line under the bar says "1 match" or "{n} matches"; its text is set 1 s after the last key. With "0 matches", TalkBack reads this line only, not the message row, which changes at every key.
 - **Rows:** one `CheckedTextView` each, names wrap. A tick is saved at once and the row stays put. Those chosen when the list loaded come first. A chosen person missing from the contacts stays, with "No longer in your contacts".
 - **Messages** are a row just below the header: "Loading contacts…"; "No contacts with a phone number."; "No match for “{words}”."; "Couldn't read your contacts." with an outlined pill "Try again". In the last case the chosen people are still listed, so that they can be unticked, without "No longer in your contacts".
 - **Rotation** keeps the words, the loaded list, its order and the scroll position.
+- **Files:** `PeopleList.kt` (pure: order, search, what shows), `PeopleScreen.kt` (draws it), `Page.kt` (what these three screens share).
 
 ### Recent activity (`HistoryActivity`)
 - Title "Recent activity", line "The last 30 events. They never say who called." Text button "Details" / "Hide details" at the end of the top bar, 48 high, `Text.Strong`.
@@ -181,6 +182,7 @@ People, Recent activity and About are **separate activities**, `exported="false"
 - "Phone rang", "Ringing stopped", "Test started" and "Watching for calls" show only with details on, and so does "Didn't buzz: {reason}" if that same call buzzed after all.
 - Details also adds seconds to the time and the original saved message, codes included, as a second line.
 - Nothing to show: "Nothing yet". Updates live, without motion or announcement. Words are in Appendix B; saved lines never change.
+- **Files:** `HistoryScreen.kt` draws it.
 - Saved times have no year: take the latest one that is not in the future. If a time cannot be read, show it as saved under the heading "Earlier".
 
 ### About (`AboutActivity`)
@@ -188,7 +190,7 @@ Title "About", line "CallNudge {versionName}". Section headings with `Text.Body`
 - **What it can't do:** "Only SIM calls count, not WhatsApp or other internet calls." "The buzz starts about 1 to 4 seconds after the phone rings, and a long call can have a gap of a few seconds." "You can't answer or reject a call from the band."
 - **Privacy:** "CallNudge has no internet permission, so it can't send anything anywhere. Your settings, the people you choose and the last 30 events stay on this phone and out of backups."
 - **Good to know:** "This is a hobby project, not made or approved by Google or Fitbit. An update to the band can break it. Don't rely on it in an emergency."
-- Rows: "Permissions and app settings" (app details) and "Licences": the same activity with an extra and the title "Licences", showing `assets/licences.txt` in a list, one item per paragraph.
+- Rows: "Permissions and app settings" (app details) and "Licences": the same activity with an extra and the title "Licences", showing `assets/licences.txt` in a list, one item per paragraph, without the file's own line wrapping and heading marks (`Licences.kt`, pure). `AboutScreens.kt` draws both.
 
 ## 6. Motion
 
@@ -238,22 +240,22 @@ One widget, resizable sideways. **Small** (2x1, default): the whole tile is the 
 | RESTRICTED | May not buzz | plain, alert icon | opens the app |
 | all others | On / On · Hard (`BuzzStyle.label`) | filled | turns off |
 
-With an alert, the wide switch is hidden and the whole widget has the one action.
+SETUP and PERMISSION look the same: "Set up" on small, "Needs permission" on wide. With an alert, the wide switch is hidden and the whole widget has the one action.
 
 | `SizeF` keys | Layout |
 | --- | --- |
-| 110 x 80 | Padding 16. Icon 24 at top start; at the bottom the state, below it "CallNudge" |
+| 110 x 96 | Padding 16. Icon 24 at top start; at the bottom the state, below it "CallNudge". Lower than 96, icon and text would overlap |
 | 200 x 80 | Side padding 16. Icon 28, gap 16, the two lines in the middle, `Switch` at the end. State without the strength |
 | 270 x 80 | The same with side padding 24 and the strength: "On · Medium" needs this width |
-| 110 x 40, 200 x 40, 270 x 40 | Fallback for low cells. Icon 24, gap 8, the two lines beside it, side padding 12 (small) or 16 (wide), switch on wide |
+| 110 x 40, 200 x 40, 270 x 40 | Fallback for low cells. Icon 24, gap 8, the two lines beside it, side padding 12 (small, 8 at the end) or 16 (wide), switch on wide, strength at 270 |
 
-- **Text:** state 20/24 weight 500, "CallNudge" 12/16 quiet; in the 40-high fallback 14 in a 20 line and 12 in a 16 line. The two lines share the full height. Single line, ellipsis, uniform autosize down to 10.
+- **Text:** state 20 in a 26 line (24 is too low for some phone fonts), weight 500, "CallNudge" 12/16 quiet; in the 40-high fallback 14 in a 20 line and 12 in a 16 line. The two lines share the full height. Single line, ellipsis, uniform autosize down to 8 dp, not sp, or large text would be cut off.
 - **Look:** plain is `surface` with a 1 dp `hairline`; filled is `ink`, with `on_ink` and `on_ink_quiet`. On the filled tile the switch is reversed: `on_ink` track, `ink` thumb. Thumb 16 off, 24 on. The switch's touch area is the full height and reaches the end edge, at least 64 wide. Root id `@android:id/background`, radius `@android:dimen/system_app_widget_background_radius`.
 - Set colours as resources (`setColor`, `setColorStateList`, `setBackgroundResource`), so a theme change needs no update from us.
 - **Descriptions**, on the root only, which is a polite live region; its children are hidden from TalkBack, except the wide switch ("Buzz for calls"). A changed description is then read once. Small: "CallNudge. Call buzzing is on. Turns it off." / "CallNudge. Call buzzing is off. Turns it on." Alert: "CallNudge. {state}. Opens the app." or "… Opens Bluetooth settings." Wide: "CallNudge. On, Hard. Opens the app."
-- **`xml/widget_info`:** 2x1 target cells, `minWidth` and `minResizeWidth` 110dp, `minHeight` 40dp, `resizeMode` horizontal, `updatePeriodMillis` 0, `initialLayout` the plain small tile, `previewLayout` the 110 x 80 tile in its on state, description "Turn call buzzing on or off", category `home_screen`. A copy in **`xml-v36`** has `home_screen|not_keyguard`, so a stranger cannot switch alerts off on the lock screen.
+- **`xml/widget_info`:** 2x1 target cells, `minWidth` and `minResizeWidth` 110dp, `minHeight` 40dp, `resizeMode` horizontal, `updatePeriodMillis` 0, `initialLayout` the plain small tile without a state, `previewLayout` the 110 x 96 tile in its on state, description "Turn call buzzing on or off", category `home_screen`. A copy in **`xml-v36`** has `home_screen|not_keyguard`, so a stranger cannot switch alerts off on the lock screen.
 - **`NudgeWidget : AppWidgetProvider`**, not exported. **A widget error must never touch a call:** `refresh(context)` posts to the main handler and does everything there, reading the facts included, inside `runCatching`. It returns if none is placed, otherwise sends one full update with all sizes. It never starts the service and never writes a setting.
-- **`WidgetSwitchReceiver`**, not exported, no intent filter; explicit immutable `PendingIntent`s for `TURN_ON` and `TURN_OFF`. They name the wanted state, so repeated taps are harmless. `TURN_ON`: if not ready only refresh, else `setEnabled(true)` and `CallWatchService.start`. `TURN_OFF`: `setEnabled(false)` and `stop`. Log "Turned on from the widget" / "Turned off from the widget". Wide: `setCompoundButtonChecked` and `setOnCheckedChangeResponse`.
+- **`WidgetSwitchReceiver`**, not exported, no intent filter; explicit immutable `PendingIntent`s for `TURN_ON` and `TURN_OFF`. They name the wanted state, so repeated taps are harmless. `TURN_ON`: if not ready only refresh, else `setEnabled(true)` and `CallWatchService.start`. `TURN_OFF`: `setEnabled(false)` and `stop`. Log "Turned on from the widget" / "Turned off from the widget", only if it changed something. Wide: `setCompoundButtonChecked` and `setOnCheckedChangeResponse`.
 - `MainActivity` also refreshes it in `onResume` (after the wait in section 4), after a permission answer and after a new `paired` answer. No alarm, job or timer.
 - **Known gaps:** the widget knows about pairing only from the app's last answer, and shows "On" when there is none, as after a restart. A SIM change shows at the next refresh. If Android kills the app and does not restart it, the old picture stays until the phone restarts, the app is opened or, while permissions are granted, the next call.
 

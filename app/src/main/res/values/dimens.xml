@@ -10,12 +10,13 @@
 
     <!-- Text on the widget only. -->
     <dimen name="widget_state">20sp</dimen>
-    <dimen name="widget_state_line">24sp</dimen>
+    <dimen name="widget_state_line">26sp</dimen>
     <dimen name="widget_state_low">14sp</dimen>
     <dimen name="widget_state_low_line">20sp</dimen>
     <dimen name="widget_name">12sp</dimen>
     <dimen name="widget_name_line">16sp</dimen>
-    <dimen name="widget_text_min">10sp</dimen>
+    <!-- Not sp: with large text it would no longer be small enough to fit. -->
+    <dimen name="widget_text_min">8dp</dimen>
 
     <!-- Layout. -->
     <dimen name="page_margin">24dp</dimen>
