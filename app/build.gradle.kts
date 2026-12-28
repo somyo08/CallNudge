@@ -9,8 +9,8 @@ android {
         applicationId = "io.github.somyo08.callnudge"
         minSdk = 31
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     // The key stays outside the repository: callnudge.signing names a properties file that describes it.

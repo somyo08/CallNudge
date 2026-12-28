@@ -2,6 +2,8 @@
 
 An Android app that makes a Fitbit Air vibrate while your phone rings. The band has no screen and shows no notifications, so this lets you feel a call on your wrist.
 
+![CallNudge in light and dark, choosing people, and recent activity. Names and events are made up.](docs/images/screens.png)
+
 CallNudge is an independent hobby project. It is not made, approved or supported by Google or Fitbit. It relies on an unofficial, reverse-engineered way of talking to the band, so a firmware or Google Health update can break it. Do not depend on it for emergencies.
 
 ## What it does
@@ -9,6 +11,8 @@ CallNudge is an independent hobby project. It is not made, approved or supported
 - Buzzes from the first ring until the call is answered, declined or missed. A switch limits it to about 5 seconds instead.
 - Three strengths: Light, Medium and Hard. Your own vibration setting is put back afterwards, so your alarms stay as they were.
 - Buzzes for everyone, only for people you choose, or for everyone except people you choose.
+- Says "Ready for calls" only when that is true, and otherwise names what to fix. It also tells you when your last call did not reach the band.
+- A home screen widget switches it on and off with one tap. It never shows who called.
 - Saves the band's battery: a solid buzz for the first 3 seconds, then a short burst every 3 seconds.
 
 ## What it cannot do
@@ -71,6 +75,10 @@ Open an issue and fill in the form. For security problems, see [SECURITY.md](SEC
 ## Licence
 
 CallNudge is under the [MIT licence](LICENSE). The code in `vendor/` keeps its own licences.
+
+## Design
+
+The screens, icon, widget and motion follow [design.md](design.md).
 
 ## Credits
 

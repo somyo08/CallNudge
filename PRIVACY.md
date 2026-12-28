@@ -7,6 +7,7 @@ CallNudge has no internet permission. It cannot send anything to anyone, and it 
 - If you choose people: their names and numbers, copied from your contacts, so they are still recognised after you edit a contact.
 - The last 30 events with their times, such as "Incoming call". They never say who called.
 - The vibration strength your band had, so it can be put back.
+- Whether Android refused a permission or a start, so the app can say what to do.
 
 None of this goes into cloud backups or to a new phone. Uninstalling the app, or clearing its storage in Android's settings, deletes it all.
 
