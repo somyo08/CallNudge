@@ -38,11 +38,20 @@ class NudgeWidget : AppWidgetProvider() {
     companion object {
         private val main = Handler(Looper.getMainLooper())
 
+        /** Several changes at once give one drawing, and a call that wakes the app goes first. */
+        private const val SOON_MILLIS = 100L
+        private var app: Context? = null
+        private val drawing = Runnable { runCatching { app?.let(::draw) } }
+
         /**
          * Draws every placed widget anew, soon. The call path calls this, so nothing here may throw
          * or run before the caller is done.
          */
-        fun refresh(context: Context) { main.post { runCatching { draw(context.applicationContext) } } }
+        fun refresh(context: Context) {
+            app = context.applicationContext
+            main.removeCallbacks(drawing)
+            main.postDelayed(drawing, SOON_MILLIS)
+        }
 
         private fun draw(app: Context) {
             val manager = AppWidgetManager.getInstance(app)

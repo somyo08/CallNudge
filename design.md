@@ -89,7 +89,7 @@ READY                                      BLOCKED
 3. **Last-call row**, 16 below, only while the last call did not buzz: "Your last call didn't buzz", second line "{reason}, {time}", chevron. Opens Recent activity. See "Last call" below.
 4. **Main switch "Buzz for calls"**, 24 below: a `Switch` whose own text is the row, 72 high, radius 36, fill `surface`, padding 24 start and 20 end, `Text.Strong`. It stays grey when on; only the switch itself fills. On: saves, then starts the service if ready, otherwise asks for permissions. Off: saves and stops the service. It shows the saved wish; the headline tells the truth.
 5. **Strength**, heading "Strength · tap one to feel it". Three `RadioButton`s in a horizontal `RadioGroup`, equal width, 4 apart. Each is a subclass, `PulseOption`, without a button drawable: at least 80 high, padding 12, label at top start, 16 tick at top end when chosen, pulse strip at the bottom. Unchosen: `surface`, corners 24 at the group's outside and 4 inside, `ink` label and bars. Chosen: `ink` fill, all corners 24, `on_ink` label, bars and tick.
-   - **The strip is the true rhythm to scale.** It is as wide as the tile minus 24, at most 96, and stands for 1.2 seconds. A bar 3 wide with round ends marks each pulse: Hard every 120 ms (10 bars), Medium every 300 ms (4), Light about every 300 ms (4). Medium and Hard bars are 16 high, Light 8, centred. Compute them from `BuzzStyle.beatMillis ?: 300`, never by hand.
+   - **The strip is the true rhythm to scale.** It is as wide as the tile minus 24, at most 160, and stands for 1.2 seconds. A bar 3 wide with round ends marks each pulse: Hard every 120 ms (10 bars), Medium every 300 ms (4), Light about every 300 ms (4). Medium and Hard bars are 16 high, Light 8, centred. Compute them from `BuzzStyle.beatMillis ?: 300`, never by hand.
    - **Tap:** saves the style if it changed, then plays a test, also when it was already chosen. If permissions are missing it only saves. During a test it saves but starts no second test. Use `OnClickListener`, not the group's change listener.
 6. **Test row**, 12 below the tiles, at least 48 high: text at the start (`Text.Small`, may grow), 16 gap, outlined pill at the end (no fill, 1 dp `quiet` outline, `ink` text). A mark, 20 in size with an 8 gap, may stand before the text. Text above the pill, 12 apart and both at the start, when `fontScale` is over 1.15.
 
@@ -257,7 +257,7 @@ SETUP and PERMISSION look the same: "Set up" on small, "Needs permission" on wid
 - **`NudgeWidget : AppWidgetProvider`**, not exported. **A widget error must never touch a call:** `refresh(context)` posts to the main handler and does everything there, reading the facts included, inside `runCatching`. It returns if none is placed, otherwise sends one full update with all sizes. It never starts the service and never writes a setting.
 - **`WidgetSwitchReceiver`**, not exported, no intent filter; explicit immutable `PendingIntent`s for `TURN_ON` and `TURN_OFF`. They name the wanted state, so repeated taps are harmless. `TURN_ON`: if not ready only refresh, else `setEnabled(true)` and `CallWatchService.start`. `TURN_OFF`: `setEnabled(false)` and `stop`. Log "Turned on from the widget" / "Turned off from the widget", only if it changed something. Wide: `setCompoundButtonChecked` and `setOnCheckedChangeResponse`.
 - `MainActivity` also refreshes it in `onResume` (after the wait in section 4), after a permission answer and after a new `paired` answer. No alarm, job or timer.
-- **Known gaps:** the widget knows about pairing only from the app's last answer, and shows "On" when there is none, as after a restart. A SIM change shows at the next refresh. If Android kills the app and does not restart it, the old picture stays until the phone restarts, the app is opened or, while permissions are granted, the next call.
+- **Known gaps:** the widget knows about pairing only from the app's last answer, and shows "On" when there is none, as after a restart. If Android kills the app and does not restart it, the old picture stays until the phone restarts, the app is opened or, while permissions are granted, the next call.
 
 ### The only hooks allowed in the call path
 **`CallWatchService`:**
@@ -265,7 +265,7 @@ SETUP and PERMISSION look the same: "Set up" on small, "Needs permission" on wid
 2. `onStartCommand`: `Prefs.setStartBlocked(true)` in the `catch` around `startForeground`; `setStartBlocked(false)` after that whole try/catch, not inside it.
 3. `start()`: in its `catch`, `setStartBlocked(true)` only if not `running`.
 4. `NudgeWidget.refresh` in the `!enabled || !ready` branch before it returns, and at the end of `onStartCommand`.
-5. Bluetooth receiver: `warmUp()` first, as now, then `refresh` for every state it reports.
+5. Bluetooth receiver: `warmUp()` first, as now, then `refresh` for every state it reports. Also at the end of `listenToSims`, so that a SIM that appears late after a restart clears "No SIM".
 6. Notification title: "Watching for calls".
 
 **`Prefs`:** `startBlocked`, saved only when it changes, cleared by `setEnabled(false)`; the "refused for good" records; `refresh` at the end of `setEnabled`, `setStyle`, `setMode`, `setPeople`, `setStartBlocked`.

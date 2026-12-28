@@ -183,6 +183,8 @@ class Pill(c: Context, solid: Boolean) : Button(c, null, 0, R.style.Control_Pill
         if (next == target) return
         target = next
         motion?.cancel()
+        // Android lets go of a quick tap a moment later, when a dialog or screen may already cover this one.
+        if (!hasWindowFocus()) { radius = next; return }
         motion = ValueAnimator.ofFloat(radius, next).apply {
             interpolator = Motion.Curve.SPATIAL.of(context)
             duration = Motion.Curve.SPATIAL.millis(context)

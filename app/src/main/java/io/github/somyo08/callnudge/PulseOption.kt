@@ -178,7 +178,7 @@ class PulseOption(c: Context, val style: BuzzStyle) : RadioButton(c, null, 0, R.
         private const val ALL_LIT = Float.MAX_VALUE
         private const val EDGE = 12
         private const val BAR = 3
-        private const val STRIP_WIDTH = 96
+        private const val STRIP_WIDTH = 160
         private const val STRIP_HEIGHT = 16
         private const val TICK = 16
     }

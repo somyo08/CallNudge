@@ -49,8 +49,14 @@ class MainActivity : Activity(), MainScreen.Taps {
     /** What a rotation keeps, apart from [Asking]. */
     private class Kept(val shown: ScreenState?, val call: LastCall?, val testSince: Long?)
 
-    /** The log, a finished test and every setting are saved values, so their changes say when to redraw. */
-    private val onSaved = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }
+    /**
+     * The log, a finished test and every setting are saved values, so their changes say when to redraw.
+     * Soon, not now: this runs inside the save, and a call saves several values before it buzzes the band.
+     */
+    private val onSaved = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        timer.removeCallbacks(redraw)
+        timer.post(redraw)
+    }
     private val onBluetooth = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) { refresh(); askPaired() }
     }

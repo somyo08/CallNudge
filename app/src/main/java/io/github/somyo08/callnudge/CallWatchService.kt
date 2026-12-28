@@ -129,6 +129,7 @@ class CallWatchService : Service() {
                 Prefs.addLog(this, "Phone permission missing")
             }
         }
+        NudgeWidget.refresh(this)
     }
 
     private fun line(state: Int) = when (state) {
