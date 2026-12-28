@@ -1,0 +1,10 @@
+build/
+.gradle/
+.kotlin/
+local.properties
+*.jks
+*.keystore
+*.p12
+*signing*.properties
+*.apk
+_workspace/
