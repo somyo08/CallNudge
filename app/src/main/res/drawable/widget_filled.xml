@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/ripple_on_ink">
+    <item>
+        <selector>
+            <item android:state_focused="true">
+                <shape>
+                    <corners android:radius="@android:dimen/system_app_widget_background_radius" />
+                    <solid android:color="@color/ink" />
+                    <stroke android:width="2dp" android:color="@color/on_ink" />
+                </shape>
+            </item>
+            <item>
+                <shape>
+                    <corners android:radius="@android:dimen/system_app_widget_background_radius" />
+                    <solid android:color="@color/ink" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

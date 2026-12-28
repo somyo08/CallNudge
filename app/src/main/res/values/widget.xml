@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+The widget's texts. Each line has a fixed height and shrinks its letters to fit it. The weights only
+matter when both lines together are higher than the room they have, as with large text: they then give
+way in proportion.
+-->
+<resources>
+    <style name="Text.WidgetState" parent="@android:style/TextAppearance.DeviceDefault">
+        <item name="android:textSize">@dimen/widget_state</item>
+        <item name="android:textFontWeight">500</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+    <style name="Text.WidgetState.Low">
+        <item name="android:textSize">@dimen/widget_state_low</item>
+    </style>
+    <style name="Text.WidgetName" parent="@android:style/TextAppearance.DeviceDefault">
+        <item name="android:textSize">@dimen/widget_name</item>
+        <item name="android:textFontWeight">400</item>
+        <item name="android:textColor">@color/quiet</item>
+    </style>
+
+    <style name="View.WidgetLine" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">@dimen/widget_text_min</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:gravity">center_vertical|start</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <style name="View.WidgetLine.State">
+        <item name="android:layout_height">@dimen/widget_state_line</item>
+        <item name="android:layout_weight">26</item>
+        <item name="android:autoSizeMaxTextSize">@dimen/widget_state</item>
+        <item name="android:textAppearance">@style/Text.WidgetState</item>
+    </style>
+    <style name="View.WidgetLine.State.Low">
+        <item name="android:layout_height">@dimen/widget_state_low_line</item>
+        <item name="android:layout_weight">20</item>
+        <item name="android:autoSizeMaxTextSize">@dimen/widget_state_low</item>
+        <item name="android:textAppearance">@style/Text.WidgetState.Low</item>
+    </style>
+    <style name="View.WidgetLine.Name">
+        <item name="android:layout_height">@dimen/widget_name_line</item>
+        <item name="android:layout_weight">16</item>
+        <item name="android:autoSizeMaxTextSize">@dimen/widget_name</item>
+        <item name="android:text">@string/app_name</item>
+        <item name="android:textAppearance">@style/Text.WidgetName</item>
+    </style>
+
+    <!-- The launcher draws this in its own process. Whatever the phone's own switch style sets is named here, so that none of it gets in. -->
+    <style name="Control.WidgetSwitch" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:background">@drawable/widget_switch_focus</item>
+        <item name="android:contentDescription">@string/main_switch</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <!-- A launcher that restores its views would otherwise flip the switch, and that counts as a tap. -->
+        <item name="android:saveEnabled">false</item>
+        <item name="android:showText">false</item>
+        <item name="android:switchMinWidth">52dp</item>
+        <item name="android:switchPadding">0dp</item>
+        <item name="android:thumb">@drawable/widget_switch_thumb</item>
+        <item name="android:thumbTint">@null</item>
+        <item name="android:track">@drawable/widget_switch_track</item>
+        <item name="android:trackTint">@null</item>
+    </style>
+</resources>

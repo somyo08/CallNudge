@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Also what a new widget shows until its first update, so it does not claim a state. The icon starts 3 early, to line up with the text. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:accessibilityLiveRegion="polite"
+    android:background="@drawable/widget_plain"
+    android:contentDescription="@string/app_name">
+    <ImageView
+        android:id="@+id/widget_icon"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="13dp"
+        android:layout_marginTop="16dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_stat_callnudge"
+        android:tint="@color/ink" />
+    <LinearLayout
+        android:id="@+id/widget_words"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="40dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:importantForAccessibility="noHideDescendants"
+        android:orientation="vertical">
+        <TextView android:id="@+id/widget_state" style="@style/View.WidgetLine.State" />
+        <TextView android:id="@+id/widget_name" style="@style/View.WidgetLine.Name" />
+    </LinearLayout>
+</FrameLayout>

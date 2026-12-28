@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 24 when on, 16 when off, in a 32 square. For the padding see switch_thumb.xml. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:paddingLeft="6dp" android:paddingRight="6dp">
+    <item>
+        <selector>
+            <item android:state_checked="true">
+                <layer-list>
+                    <item android:width="24dp" android:height="24dp" android:gravity="center">
+                        <shape android:shape="oval"><solid android:color="@color/ink" /></shape>
+                    </item>
+                    <item>
+                        <shape><size android:width="32dp" android:height="32dp" /></shape>
+                    </item>
+                </layer-list>
+            </item>
+            <item>
+                <layer-list>
+                    <item android:width="16dp" android:height="16dp" android:gravity="center">
+                        <shape android:shape="oval"><solid android:color="@color/quiet" /></shape>
+                    </item>
+                    <item>
+                        <shape><size android:width="32dp" android:height="32dp" /></shape>
+                    </item>
+                </layer-list>
+            </item>
+        </selector>
+    </item>
+</layer-list>
