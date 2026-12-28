@@ -1,0 +1,41 @@
+name: Something does not work
+description: The band did not buzz, buzzed at the wrong time, or the app misbehaved
+body:
+  - type: markdown
+    attributes:
+      value: "This page is public. Please leave out names, phone numbers and Bluetooth addresses."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 8a, Android 17
+    validations: { required: true }
+  - type: input
+    id: app
+    attributes:
+      label: CallNudge version
+      placeholder: 1.1.0
+    validations: { required: true }
+  - type: input
+    id: band
+    attributes:
+      label: Fitbit Air firmware
+      description: In Google Health, under the band's settings
+    validations: { required: false }
+  - type: dropdown
+    id: test
+    attributes:
+      label: Does "Test buzz" work?
+      options: ["Yes", "No", "Sometimes"]
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: Recent activity
+      description: The lines at the bottom of the app from around that time. They contain no names or numbers.
+    validations: { required: false }

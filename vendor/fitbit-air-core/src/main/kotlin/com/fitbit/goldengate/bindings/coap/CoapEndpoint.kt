@@ -1,6 +1,6 @@
 // Copyright 2017-2020 Fitbit, Inc
 // SPDX-License-Identifier: Apache-2.0
-// Changed for AirBuzz: every native call goes through CoapRequestGate.
+// Changed for CallNudge: every native call goes through CoapRequestGate.
 
 package com.fitbit.goldengate.bindings.coap
 

@@ -1,4 +1,5 @@
-AirBuzz uses the following open-source software.
+CallNudge is under the MIT licence, copyright (c) 2026 somyo08.
+CallNudge uses the following open-source software.
 
 == fitbit-air (android/core), modified ==
 https://github.com/ThoreKoritzius/fitbit-air

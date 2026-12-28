@@ -1,8 +1,8 @@
-# AirBuzz
+# CallNudge
 
 An Android app that makes a Fitbit Air vibrate while your phone rings. The band has no screen and shows no notifications, so this lets you feel a call on your wrist.
 
-AirBuzz is an independent hobby project. It is not made, approved or supported by Google or Fitbit. It relies on an unofficial, reverse-engineered way of talking to the band, so a firmware or Google Health update can break it. Do not depend on it for emergencies.
+CallNudge is an independent hobby project. It is not made, approved or supported by Google or Fitbit. It relies on an unofficial, reverse-engineered way of talking to the band, so a firmware or Google Health update can break it. Do not depend on it for emergencies.
 
 ## What it does
 
@@ -25,13 +25,21 @@ A Fitbit Air already paired in the Google Health app, and a phone with Android 1
 ## Install
 
 1. Download the APK from this repository's Releases page and open it on the phone. Android will ask you to allow installs from that source.
-2. Open AirBuzz, switch on "Buzz my Fitbit Air for calls" and allow Phone and Nearby devices.
+2. Open CallNudge, switch on "Buzz my Fitbit Air for calls" and allow Phone and Nearby devices.
 3. Press "Test buzz" while wearing the band.
 4. Press "Let it restart itself for calls", so Android does not stop the app in the background.
 
+To hear about new versions, add this repository to [Obtainium](https://github.com/ImranR98/Obtainium) or watch its releases on GitHub.
+
+### Check that a download is genuine
+
+Every release is signed with the same key. `apksigner verify --print-certs CallNudge-<version>.apk` should show this SHA-256 fingerprint:
+
+`c8637a8debeb34034644191e9b4d5026f2914701c46773adb7c1957a69bb0fe9`
+
 ## Permissions and privacy
 
-AirBuzz has no internet permission, so it cannot send anything anywhere. It has no accounts, ads or tracking.
+CallNudge has no internet permission, so it cannot send anything anywhere. It has no accounts, ads or tracking.
 
 | Permission | Why |
 | --- | --- |
@@ -42,9 +50,9 @@ AirBuzz has no internet permission, so it cannot send anything anywhere. It has 
 | Contacts (optional) | To list people to choose from. Asked for only if you choose people |
 | Ignore battery optimisation (optional) | So the app can restart itself when a call comes |
 
-The people you choose, and the times of the last 30 events, are stored only on the phone and are left out of backups and phone-to-phone transfers. Caller numbers are not stored.
+The people you choose, and the times of the last 30 events, are stored only on the phone and are left out of backups and phone-to-phone transfers. Caller numbers are not stored. The details are in [PRIVACY.md](PRIVACY.md).
 
-The band's secure channel uses keys that are public in Google's own open-source code, so it does not prove which device is at the other end. AirBuzz relies on the Bluetooth pairing for that and only talks to a paired device named "Fitbit Air".
+The band's secure channel uses keys that are public in Google's own open-source code, so it does not prove which device is at the other end. CallNudge relies on the Bluetooth pairing for that and only talks to a paired device named "Fitbit Air".
 
 ## Build
 
@@ -54,8 +62,16 @@ Needs JDK 17 and the Android SDK (platform 36).
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-On Windows, keep the project in a folder with a short path. A release build needs your own signing key: pass `-Pairbuzz.signing=<file>`, a properties file with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
+On Windows, keep the project in a folder with a short path. A release build needs your own signing key: pass `-Pcallnudge.signing=<file>`, a properties file with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
+
+## Help and problems
+
+Open an issue and fill in the form. For security problems, see [SECURITY.md](SECURITY.md).
+
+## Licence
+
+CallNudge is under the [MIT licence](LICENSE). The code in `vendor/` keeps its own licences.
 
 ## Credits
 
-The band protocol comes from [fitbit-air](https://github.com/ThoreKoritzius/fitbit-air) by Thore Koritzius (MIT), which builds on Fitbit's Golden Gate (Apache-2.0). `vendor/` holds a copy with the changes in `vendor/airbuzz.patch`. All notices are in [licences.txt](app/src/main/assets/licences.txt), which is also inside the app.
+The band protocol comes from [fitbit-air](https://github.com/ThoreKoritzius/fitbit-air) by Thore Koritzius (MIT), which builds on Fitbit's Golden Gate (Apache-2.0). `vendor/` holds a copy with the changes in `vendor/callnudge.patch`. All notices are in [licences.txt](app/src/main/assets/licences.txt), which is also inside the app.

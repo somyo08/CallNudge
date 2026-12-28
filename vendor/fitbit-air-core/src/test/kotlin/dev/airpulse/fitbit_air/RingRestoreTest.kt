@@ -5,7 +5,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
-/** The ring changes made for Air Call Buzz: putting a named strength back, and reporting what was sent. */
+/** The ring changes made for CallNudge: putting a named strength back, and reporting what was sent. */
 class RingRestoreTest {
     private val low = 2
     private val high = 3

@@ -1,3 +1,5 @@
+> Copied from [fitbit-air](https://github.com/ThoreKoritzius/fitbit-air). In this repository `android/core/` is `vendor/fitbit-air-core/`. The build tools under `tool/native/` and the example app with its VADER lexicon are not included here; see the original project for them.
+
 # Third-party notices
 
 No binary from the Google Health or Fitbit Android applications is included in

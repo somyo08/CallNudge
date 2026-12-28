@@ -1,0 +1,970 @@
+diff -ruN --strip-trailing-cr a/src/main/kotlin/com/fitbit/goldengate/bindings/coap/CoapEndpoint.kt b/src/main/kotlin/com/fitbit/goldengate/bindings/coap/CoapEndpoint.kt
+--- a/src/main/kotlin/com/fitbit/goldengate/bindings/coap/CoapEndpoint.kt
++++ b/src/main/kotlin/com/fitbit/goldengate/bindings/coap/CoapEndpoint.kt
+@@ -1,5 +1,6 @@
+ // Copyright 2017-2020 Fitbit, Inc
+ // SPDX-License-Identifier: Apache-2.0
++// Changed for CallNudge: every native call goes through CoapRequestGate.
+ 
+ package com.fitbit.goldengate.bindings.coap
+ 
+@@ -51,6 +52,7 @@
+     private val resourceHandlerMap = mutableMapOf<String, Long>()
+     val requestFilter: CoapGroupRequestFilter = CoapGroupRequestFilter()
+     private val isInitialized = AtomicBoolean()
++    private val requests = CoapRequestGate()
+     private val scheduler : Scheduler = customScheduler ?: Schedulers.from(
+         Executors.unconfigurableExecutorService(
+             ThreadPoolExecutor(
+@@ -73,32 +75,40 @@
+ 
+     override fun responseFor(request: OutgoingRequest): Single<IncomingResponse> {
+         return Single.create<IncomingResponse> { emitter ->
+-            val coapResponseListener: CoapResponseListener
+-            val responseForResult = if (!request.forceNonBlockwise) {
+-                coapResponseListener = BlockwiseCoapResponseListener(
+-                    request, emitter, isInitialized, WeakReference(ggStack))
+-                responseForBlockwise(
+-                    selfPtr = thisPointerWrapper,
+-                    request = request,
+-                    responseListener = coapResponseListener
+-                )
+-            } else {
+-                coapResponseListener = SingleCoapResponseListener(
+-                    request, emitter, WeakReference(ggStack))
+-                responseFor(
+-                    selfPtr = thisPointerWrapper,
+-                    request = request,
+-                    responseListener = coapResponseListener
+-                )
++            var made: Pair<CoapResponseListener, ResponseForResult>? = null
++            requests.ifOpen {
++                made = if (!request.forceNonBlockwise) {
++                    val listener = BlockwiseCoapResponseListener(
++                        request, emitter, isInitialized, WeakReference(ggStack))
++                    listener to responseForBlockwise(
++                        selfPtr = thisPointerWrapper,
++                        request = request,
++                        responseListener = listener
++                    )
++                } else {
++                    val listener = SingleCoapResponseListener(
++                        request, emitter, WeakReference(ggStack))
++                    listener to responseFor(
++                        selfPtr = thisPointerWrapper,
++                        request = request,
++                        responseListener = listener
++                    )
++                }
++            }
++            val (coapResponseListener, responseForResult) = made ?: run {
++                emitter.tryOnError(CoapEndpointException(message = "The CoAP endpoint is closed"))
++                return@create
+             }
+             emitter.setCancellable {
+                 /**
+                  * Only call native cancel method if request was added successfully (resultCode >= 0)
+-                 * and we have not already received complete response
++                 * and we have not already received complete response. A finished request must
++                 * not reach the gate either: it ends on the native loop, which a close in
++                 * progress may be waiting for.
+                  */
+                 if (responseForResult.resultCode >= 0 &&
+                     !coapResponseListener.isComplete() ) {
+-                    coapResponseListener.cleanupNativeListener()
++                    requests.ifOpenSoon { coapResponseListener.cleanupNativeListener() }
+                 }
+             }
+         }.observeOn(scheduler)
+@@ -187,12 +197,14 @@
+ 
+     override fun close() {
+         Timber.i("Closing CoapEndpoint")
+-        isInitialized.set(false)
+-        resourceHandlerMap.clear()
+-        requestFilter.close()
+-        detach()
+-        if (thisPointerWrapper.isNotNull()) {
+-            destroy(thisPointerWrapper)
++        requests.close {
++            isInitialized.set(false)
++            resourceHandlerMap.clear()
++            requestFilter.close()
++            detach()
++            if (thisPointerWrapper.isNotNull()) {
++                destroy(thisPointerWrapper)
++            }
+         }
+     }
+ 
+diff -ruN --strip-trailing-cr a/src/main/kotlin/com/fitbit/goldengate/bindings/coap/CoapRequestGate.kt b/src/main/kotlin/com/fitbit/goldengate/bindings/coap/CoapRequestGate.kt
+--- a/src/main/kotlin/com/fitbit/goldengate/bindings/coap/CoapRequestGate.kt
++++ b/src/main/kotlin/com/fitbit/goldengate/bindings/coap/CoapRequestGate.kt
+@@ -0,0 +1,41 @@
++package com.fitbit.goldengate.bindings.coap
++
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.locks.ReentrantLock
++
++/**
++ * Keeps requests off a closed [CoapEndpoint]. Added for CallNudge.
++ *
++ * A request made or cancelled after the native endpoint is destroyed crashes
++ * the process (seen as SIGSEGV in `GG_CoapEndpoint_CancelRequest`). Timers on
++ * other threads can do either while a session is being closed, so making,
++ * cancelling and closing all pass through here, and nothing passes once
++ * closing has begun. A request still open at that point is left to the native
++ * destroy, which was seen to survive one.
++ */
++internal class CoapRequestGate(private val soonMillis: Long = 100) {
++    private val lock = ReentrantLock()
++    private var open = true
++
++    /** Runs [action] unless closed, waiting for a close in progress. Returns whether it ran. */
++    fun ifOpen(action: () -> Unit): Boolean {
++        lock.lock()
++        return try { if (open) action(); open } finally { lock.unlock() }
++    }
++
++    /**
++     * As [ifOpen], but gives up after a moment rather than wait for a close.
++     * For callers that the close itself might be waiting on.
++     */
++    fun ifOpenSoon(action: () -> Unit): Boolean {
++        val held = try { lock.tryLock(soonMillis, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { false }
++        if (!held) return false
++        return try { if (open) action(); open } finally { lock.unlock() }
++    }
++
++    /** Shuts the gate, then runs [action] with nothing else inside. */
++    fun close(action: () -> Unit) {
++        lock.lock()
++        try { open = false; action() } finally { lock.unlock() }
++    }
++}
+diff -ruN --strip-trailing-cr a/src/main/kotlin/dev/airpulse/fitbit_air/AirSessionTrace.kt b/src/main/kotlin/dev/airpulse/fitbit_air/AirSessionTrace.kt
+--- a/src/main/kotlin/dev/airpulse/fitbit_air/AirSessionTrace.kt
++++ b/src/main/kotlin/dev/airpulse/fitbit_air/AirSessionTrace.kt
+@@ -0,0 +1,98 @@
++package dev.airpulse.fitbit_air
++
++import android.os.SystemClock
++import com.fitbit.goldengate.bindings.coap.CoapEndpointHandlerConfiguration
++import com.fitbit.goldengate.bindings.coap.CoapGroupRequestFilterMode
++import com.fitbit.goldengate.bindings.coap.Endpoint
++import com.fitbit.goldengate.bindings.coap.data.IncomingRequest
++import com.fitbit.goldengate.bindings.coap.data.IncomingResponse
++import com.fitbit.goldengate.bindings.coap.data.OutgoingResponse
++import com.fitbit.goldengate.bindings.coap.data.OutgoingResponseBuilder
++import com.fitbit.goldengate.bindings.coap.data.ResponseCode
++import com.fitbit.goldengate.bindings.coap.handler.BaseResourceHandler
++import com.fitbit.goldengate.bindings.stack.Stack
++import io.reactivex.Single
++import io.reactivex.disposables.CompositeDisposable
++import io.reactivex.disposables.Disposable
++import io.reactivex.disposables.Disposables
++
++/**
++ * Sizes, timing and codes seen inside a ring's secure session, for a debug
++ * recorder. Never payloads. Does nothing until [sink] is set.
++ */
++object AirSessionTrace {
++    /** Called on any thread, including the native loop: it must not block. */
++    fun interface Sink { fun event(kind: String, detail: String, atMillis: Long) }
++
++    @Volatile var sink: Sink? = null
++
++    /** The phone-side routes Google Health registers. An unlisted route still shows as a tracker packet. */
++    internal val ROUTES = listOf("events", "eventsSecure", "sync/request", "md/3d02", "md/1802", "sb/reply", "sb/delete-records")
++
++    /**
++     * Observes one session. The result must go into that session's disposables,
++     * which are cleared before the endpoint is queued for closing: disposing
++     * removes every handler, and nothing here touches the endpoint afterwards.
++     */
++    internal fun watch(
++        endpoint: Endpoint, stack: Stack?, session: CompositeDisposable,
++        now: () -> Long = SystemClock::elapsedRealtime,
++    ) {
++        val to = sink ?: return
++        to.event("session", "open", now())
++        stack?.let {
++            session.add(it.stackEventObservable.skip(1).subscribe({ e -> to.event("stack", e.javaClass.simpleName, now()) }, { }))
++            session.add(it.dtlsEventObservable.skip(1).subscribe({ e -> to.event("dtls", "${e.state} error=${e.lastError}", now()) }, { }))
++        }
++        for (path in ROUTES) session.add(observeRoute(endpoint, path, to, now))
++    }
++
++    private fun observeRoute(endpoint: Endpoint, path: String, to: Sink, now: () -> Long): Disposable {
++        var added = false
++        val handler = Route(path) { detail -> to.event("req", detail, now()) }
++        endpoint.addResourceHandler(path, handler, CoapEndpointHandlerConfiguration(CoapGroupRequestFilterMode.GROUP_1))
++            .subscribe({ added = true }, { to.event("route", "path=$path failed", now()) })
++        return Disposables.fromAction {
++            handler.live = false
++            if (added) endpoint.removeResourceHandler(path).subscribe({ }, { })
++        }
++    }
++
++    /** Times a strength write. Adds no request of its own and is cancelled with the original. */
++    internal fun timed(reply: Single<IncomingResponse>, now: () -> Long = SystemClock::elapsedRealtime): Single<IncomingResponse> {
++        val to = sink ?: return reply
++        return Single.defer {
++            val sentAt = now()
++            reply.flatMap { response ->
++                response.body.asData().map { body ->
++                    val code = response.responseCode
++                    to.event("rep", "code=${code.responseClass}.${code.detail} n=${body.size} ms=${now() - sentAt}", now())
++                    response
++                }
++            }.doOnError { to.event("rep", "code=none why=${it.javaClass.simpleName} ms=${now() - sentAt}", now()) }
++        }
++    }
++
++    /** Answers 4.04, which is what the Air gets from a ring without this observer. */
++    internal class Route(private val path: String, private val seen: (String) -> Unit) : BaseResourceHandler() {
++        @Volatile var live = true
++
++        private fun answer(request: IncomingRequest, builder: OutgoingResponseBuilder): Single<OutgoingResponse> {
++            if (live) runCatching {
++                val body = request.body.asData().blockingGet()
++                val ids = if (!path.startsWith("events")) "" else " ids=" + runCatching {
++                    AirProtocolEventDecoder.decode(body).joinToString(",") { id ->
++                        AirProtocolEventDecoder.name(id).let { if (it == "UNKNOWN") id.toString() else it }
++                    }
++                }.getOrDefault("unreadable")
++                seen("path=$path$ids m=${request.method.name} n=${body.size}")
++            }
++            return Single.just(builder.responseCode(ResponseCode.notFound).build())
++        }
++
++        override fun onGet(request: IncomingRequest, responseBuilder: OutgoingResponseBuilder) = answer(request, responseBuilder)
++        override fun onPost(request: IncomingRequest, responseBuilder: OutgoingResponseBuilder) = answer(request, responseBuilder)
++        override fun onPut(request: IncomingRequest, responseBuilder: OutgoingResponseBuilder) = answer(request, responseBuilder)
++        override fun onDelete(request: IncomingRequest, responseBuilder: OutgoingResponseBuilder) = answer(request, responseBuilder)
++    }
++}
+diff -ruN --strip-trailing-cr a/src/main/kotlin/dev/airpulse/fitbit_air/AirTypes.kt b/src/main/kotlin/dev/airpulse/fitbit_air/AirTypes.kt
+--- a/src/main/kotlin/dev/airpulse/fitbit_air/AirTypes.kt
++++ b/src/main/kotlin/dev/airpulse/fitbit_air/AirTypes.kt
+@@ -85,6 +85,8 @@
+     val pulses: Int,
+     /** Whether a follow-up read confirmed the wearer's own strength is back. */
+     val restored: Boolean,
++    /** Pulses sent, answered or not. Zero means this ring changed nothing on the Air. */
++    val sent: Int = pulses,
+ )
+ 
+ /** Result of [FitbitAir.vibrate], a direct haptic test. */
+@@ -201,7 +203,10 @@
+         )
+     }
+ 
+-    fun ring(m: Map<*, *>) = AirRingResult(pulses = m.int("pulses"), restored = m.bool("restored"))
++    fun ring(m: Map<*, *>) = AirRingResult(
++        pulses = m.int("pulses"), restored = m.bool("restored"),
++        sent = (m["sent"] as? Number)?.toInt() ?: m.int("pulses"),
++    )
+ 
+     fun vibration(m: Map<*, *>) = VibrationResult(
+         originalIntensity = m.int("originalIntensity"),
+diff -ruN --strip-trailing-cr a/src/main/kotlin/dev/airpulse/fitbit_air/AirWarmLink.kt b/src/main/kotlin/dev/airpulse/fitbit_air/AirWarmLink.kt
+--- a/src/main/kotlin/dev/airpulse/fitbit_air/AirWarmLink.kt
++++ b/src/main/kotlin/dev/airpulse/fitbit_air/AirWarmLink.kt
+@@ -27,6 +27,7 @@
+ @SuppressLint("MissingPermission")
+ internal class AirWarmLink(
+     private val context: Context,
++    private val calm: Boolean = false,
+     private val onNeedsRebuild: (String) -> Unit = {},
+ ) {
+     private val handler = Handler(Looper.getMainLooper())
+@@ -258,7 +259,12 @@
+                     setupRetry?.let(handler::removeCallbacks)
+                     setupRetry = null
+                     setupBackoff.reset()
+-                    if (!ready) readyAt = SystemClock.elapsedRealtime()
++                    if (!ready) {
++                        readyAt = SystemClock.elapsedRealtime()
++                        // A new link runs fast for about 15 s, and the Air wakes its radio
++                        // 20 times a second for it with nothing to say.
++                        if (calm && delegate == null) g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER)
++                    }
+                     ready = true
+                 } else if (delegate == null) {
+                     scheduleSetupRetry(g, "subscription failed (status $status)") { subscribe(it) }
+diff -ruN --strip-trailing-cr a/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAir.kt b/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAir.kt
+--- a/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAir.kt
++++ b/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAir.kt
+@@ -119,15 +119,32 @@
+      * [stopRing], [cancelOperation], [maxMillis], [pulses], or three
+      * unanswered pulses in a row (`HAPTIC_UNCONFIRMED`). The wearer's strength
+      * is restored wherever a link remains.
++     *
++     * [onOriginal] hears the strength found on the Air as soon as it is read;
++     * with [awaitOriginal] the first pulse waits for that read even when
++     * [intensity] is given. [beatMillis] pulses on a fixed beat without waiting
++     * for replies. [beatPlays] is asked before every pulse, off the main thread;
++     * false rests, sending nothing. [restoreTo] is the strength to leave behind when the read
++     * cannot be trusted, because an earlier ring lost its link mid-buzz.
++     * [onStarted] says the secure session exists; a ring that fails before
++     * that has sent nothing to the Air.
+      */
+     fun ring(
+         intensity: HapticIntensity? = null,
+         gapMillis: Long = 700,
+         maxMillis: Long = 45_000,
+         pulses: Int? = null,
++        onOriginal: ((HapticIntensity) -> Unit)? = null,
++        awaitOriginal: Boolean = false,
++        beatMillis: Long? = null,
++        beatPlays: (() -> Boolean)? = null,
++        restoreTo: HapticIntensity? = null,
++        onStarted: (() -> Unit)? = null,
+         callback: (Result<AirRingResult>) -> Unit,
+     ) = onMain {
+-        client.ring(intensity?.wireValue, gapMillis, maxMillis, pulses, map(callback, AirParse::ring))
++        client.ring(intensity?.wireValue, gapMillis, maxMillis, pulses, map(callback, AirParse::ring),
++            onOriginal = onOriginal?.let { tell -> { value -> tell(HapticIntensity.fromWireValue(value)) } },
++            awaitOriginal = awaitOriginal, beatMillis = beatMillis, beatPlays = beatPlays, restoreTo = restoreTo?.wireValue, onStarted = onStarted)
+     }
+ 
+     /** Token-scoped ring for coroutine cancellation; skips starting if [isCancelled] is already true. */
+@@ -169,9 +186,11 @@
+     /**
+      * Keeps a listen-only link to the Air between commands, so commands skip
+      * connection setup (about 0.5 s instead of several). Google Health keeps
+-     * syncing. Off by default.
++     * syncing. Off by default. With [calm] each new link is slowed down at
++     * once, which spares the Air's battery when its link drops often.
+      */
+-    fun keepLinkWarm(enabled: Boolean, callback: (Result<Unit>) -> Unit = {}) = onMain {
++    fun keepLinkWarm(enabled: Boolean, calm: Boolean = false, callback: (Result<Unit>) -> Unit = {}) = onMain {
++        client.calmWarmLink = calm
+         client.keepLinkWarm(enabled, reply(callback) { })
+     }
+ 
+diff -ruN --strip-trailing-cr a/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAirClient.kt b/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAirClient.kt
+--- a/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAirClient.kt
++++ b/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAirClient.kt
+@@ -67,6 +67,7 @@
+     private var secureCapture: AirSecureEventCapture? = null
+     private var secureCaptureSeconds = 30
+     @Volatile private var ringStopRequested = false
++    private var lastSpeedUp = 0L
+     private var diagnosticEvents: AirEventSink? = null
+     private var eventMonitor: AirEventMonitor? = null
+     private var finder: AirFinder? = null
+@@ -76,6 +77,8 @@
+     private var usingWarmLink = false
+     /** The host asked to keep a warm link; rebuilt after it fails or Bluetooth restarts. */
+     private var warmLinkWanted = false
++    /** Whether a warm link asks for the low-power link as soon as it is ready. */
++    var calmWarmLink = false
+     private var warmLinkWatchdog: Runnable? = null
+     private var warmLinkRebuildRetry: Runnable? = null
+     private var warmLinkRebuildSource: AirWarmLink? = null
+@@ -166,6 +169,7 @@
+     /**
+      * Cancels the running operation. A ring stops (and restores); a haptic
+      * write that is being verified cannot be cancelled (`CANNOT_CANCEL_WRITE`).
++     * Before its secure session exists a write has sent nothing, so it can go.
+      */
+     fun cancelOperation(reply: AirReply) {
+         if (closed) return reply.error("CANCELLED", "Fitbit Air client is closed.")
+@@ -182,11 +186,11 @@
+         }
+         if (activeOperation is Operation.Ring) {
+             // Cancelling a ring is stopping it; it then restores and finishes normally.
+-            ringStopRequested = true
++            stopRing()
+             reply.success(null)
+             return
+         }
+-        if (verifyingHapticWrite()) {
++        if (verifyingHapticWrite() && sessionStarted) {
+             reply.error("CANNOT_CANCEL_WRITE", "Wait for the haptic write and verification to finish.")
+             return
+         }
+@@ -314,18 +318,28 @@
+         pulses: Int? = null,
+         reply: AirReply,
+         token: Any? = null,
++        onOriginal: ((Int) -> Unit)? = null,
++        awaitOriginal: Boolean = false,
++        beatMillis: Long? = null,
++        beatPlays: (() -> Boolean)? = null,
++        restoreTo: Int? = null,
++        onStarted: (() -> Unit)? = null,
+     ) {
+         when {
+             pulses != null && pulses !in 1..100 ->
+                 reply.error("INVALID_PULSES", "A ring is 1-100 pulses, or unbounded.")
++            restoreTo != null && restoreTo !in INTENSITIES ->
++                reply.error("INVALID_INTENSITY", "Haptic intensity must be 2 (low) or 3 (high).")
+             intensity != null && intensity !in INTENSITIES ->
+                 reply.error("INVALID_INTENSITY", "Haptic intensity must be 2 (low) or 3 (high).")
+             gapMillis !in MIN_RING_GAP_MS..5_000L ->
+                 reply.error("INVALID_GAP", "Pulses must be ${MIN_RING_GAP_MS}-5000 ms apart.")
++            beatMillis != null && beatMillis !in 80L..1_000L ->
++                reply.error("INVALID_GAP", "The beat must be 80-1000 ms.")
+             maxMillis !in 1_000L..300_000L ->
+                 reply.error("INVALID_DURATION", "A ring must last 1-300 seconds.")
+             else -> withBluetoothPermission(reply) {
+-                startOperation(reply, Operation.Ring(intensity, gapMillis, maxMillis, pulses, token))
++                startOperation(reply, Operation.Ring(intensity, gapMillis, maxMillis, pulses, token, onOriginal, awaitOriginal, beatMillis, beatPlays, restoreTo, onStarted))
+             }
+         }
+     }
+@@ -339,6 +353,13 @@
+         val current = activeOperation as? Operation.Ring
+         if (current != null && (token == null || current.token === token)) {
+             ringStopRequested = true
++            // No session yet, so nothing has reached the Air. End now: connecting and
++            // shaking hands for a ring that will not pulse only keeps the next call waiting.
++            // Between two handshake attempts there is no stack to hand the channel back
++            // with, although the first attempt has used the channel, so that ring runs on.
++            if (!sessionStarted && handoff == null && (handshakeAttempts == 0 || stack != null)) {
++                finishSuccess(stoppedBeforeStart(current))
++            }
+         } else {
+             // A ring still waiting for a link release never starts ([stopWaitingRing]).
+             stopWaitingRing(deferredStart, token)
+@@ -1089,7 +1110,7 @@
+         cancelWarmLinkRebuild()
+         try {
+             lateinit var created: AirWarmLink
+-            created = AirWarmLink(appContext) { reason ->
++            created = AirWarmLink(appContext, calmWarmLink) { reason ->
+                 scheduleWarmLinkRebuild(created, reason)
+             }
+             created.start(device)
+@@ -1254,6 +1275,14 @@
+     /** Schedules a bounded-backoff warm-link rebuild tied to [source]. */
+     private fun scheduleWarmLinkRebuild(source: AirWarmLink, reason: String) {
+         if (!warmLinkWanted || closed || warmLink !== source) return
++        if (reason.startsWith("gatt_")) {
++            // The link is gone. When the Air is back within a fraction of a second Android
++            // broadcasts neither event, so look for it once here instead of backing off.
++            // Joining does nothing while the Air is away; its return is broadcast then.
++            warmDisconnected()
++            scheduleWarmJoin()
++            return
++        }
+         if (warmLinkRebuildRetry != null && warmLinkRebuildSource === source) return
+         if (deferredWarmRebuild?.first === source) return
+         val delay = warmRebuildDelayMillis(warmLinkRebuildAttempts++) ?: return
+@@ -1483,6 +1512,9 @@
+     private fun holdWhileChannelBusy(activeGatt: BluetoothGatt, device: BluetoothDevice) {
+         val now = SystemClock.elapsedRealtime()
+         timing?.mark(AirCommandTiming.Stage.LINK)
++        // An idle warm link is slow, and so is the handshake on it. Asking for the fast link
++        // here, not only once the session exists, saves over a second.
++        if (usingWarmLink && activeGatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)) boostedGatt = activeGatt
+         val history = if (usingWarmLink) warmLink?.recentTraffic(now) else null
+         val activity = if (history != null) AirChannelActivity(observeMillis = 0) else AirChannelActivity()
+         activity.begin(now)
+@@ -1507,7 +1539,9 @@
+             }
+         }
+         holdTick = tick
+-        handler.postDelayed(tick, HOLD_TICK_MS)
++        // A ring is a call: with the warm link's history already covering the
++        // observation window, decide now instead of one tick later.
++        if (history != null && activeOperation is Operation.Ring) tick.run() else handler.postDelayed(tick, HOLD_TICK_MS)
+     }
+ 
+     private fun startGoldengate(activeGatt: BluetoothGatt, device: BluetoothDevice, afterDrain: Boolean = false) {
+@@ -1782,12 +1816,13 @@
+             }))
+     }
+ 
+-    private fun intensityProbe() = OutgoingRequestBuilder("/settings", Method.PUT)
++    private fun intensityProbe(resend: Boolean = true) = OutgoingRequestBuilder("/settings", Method.PUT)
+         .expectSuccess(false).forceNonBlockwise(true)
++        .apply { if (!resend) maxResendCount(0) }
+         .body(byteArrayOf(0x0a, 0x01, 0x01)).build()
+ 
+-    private fun readIntensity(coap: CoapEndpoint): Single<Int> =
+-        coap.responseFor(intensityProbe()).timeout(3, TimeUnit.SECONDS).flatMap { response ->
++    private fun readIntensity(coap: CoapEndpoint, resend: Boolean = true): Single<Int> =
++        coap.responseFor(intensityProbe(resend)).timeout(3, TimeUnit.SECONDS).flatMap { response ->
+             response.body.asData().map { body ->
+                 if (response.responseCode.responseClass.toInt() != 2 ||
+                     !(body.contentEquals(byteArrayOf(10, 4, 10, 2, 8, 2)) ||
+@@ -1956,22 +1991,42 @@
+      * in a row do, as the session is then gone. [stopRing], the duration and
+      * a lost link end it too. The wearer's strength is restored on every path
+      * that still has a link; a link lost mid-ring can leave `target` in place.
++     *
++     * Added for CallNudge: [Operation.Ring.beatMillis] pulses on a fixed beat
++     * without waiting for replies and may go below [MIN_RING_GAP_MS];
++     * [Operation.Ring.onOriginal] and [Operation.Ring.awaitOriginal] report the
++     * wearer's strength early and decide whether the first pulse waits for it;
++     * [Operation.Ring.restoreTo] puts a known strength back after a ring that
++     * found the Air still holding an earlier ring's; [Operation.Ring.onStarted]
++     * says the session exists, before which a failure has sent nothing.
+      */
+     private fun runRing(coap: CoapEndpoint, operation: Operation.Ring) {
++        AirSessionTrace.watch(coap, stack, disposables)
++        operation.onStarted?.invoke()
+         val until = SystemClock.elapsedRealtime() + operation.maxMillis
+         val sent = AtomicInteger(0)
+         val pulses = AtomicInteger(0)
+         val dropsInARow = AtomicInteger(0)
+         fun ringing() = !ringStopRequested && SystemClock.elapsedRealtime() < until &&
+             (operation.pulses == null || sent.get() < operation.pulses)
+-        disposables.add(readIntensity(coap).flatMap { original ->
+-            val target = operation.intensity ?: original
++        // With a requested strength the first pulse need not wait for the read: the
++        // read goes out first and the pulse follows it. The read is never resent,
++        // since a late copy would report the ring's strength as the wearer's.
++        val originalRead = shareUntilDisposed(readIntensity(coap, resend = operation.intensity == null)
++            .doOnSuccess { original -> operation.onOriginal?.let { tell -> handler.post { tell(original) } } }, disposables)
++        val requested = operation.intensity
++        val targetKnown = when {
++            requested == null -> originalRead
++            operation.awaitOriginal -> originalRead.map { requested }
++            else -> Single.just(requested)
++        }
++        disposables.add(targetKnown.flatMap { target ->
+             val body = AirHapticSettings.tap(target)
+             fun pulse(): Single<Int> = Single.defer {
+                 // Checked here, not only after the gap: a stop that lands while
+                 // a pulse is being prepared must not still buzz the wrist after
+                 // the call is over.
+-                if (!ringing()) return@defer Single.just(pulses.get())
++                if (!ringing() || operation.beatPlays?.invoke() == false) return@defer Single.just(pulses.get())
+                 sent.incrementAndGet()
+                 val sentAt = SystemClock.elapsedRealtime()
+                 postSettings(coap, body).map {
+@@ -1992,17 +2047,49 @@
+                         .flatMap { if (ringing()) pulse() else Single.just(pulses.get()) }
+                 }
+             // The last pulse left `target` behind; put the wearer's own strength
+-            // back so the next notification feels as they set it.
+-            val restore: Single<Boolean> = if (target == original) Single.just(true)
+-                else writeIntensity(coap, original).retry(2)
+-                    .flatMap { readIntensity(coap) }
+-                    .map { it == original }
+-                    .onErrorReturnItem(false)
+-            pulse().flatMap { count -> restore.map { count to it } }
+-                // Ended by failure: still try to restore before reporting it.
+-                .onErrorResumeNext { error: Throwable -> restore.flatMap { Single.error<Pair<Int, Boolean>>(error) } }
++            // back so the next notification feels as they set it. [Operation.Ring.restoreTo]
++            // names that strength when the read cannot: an earlier ring that lost its link
++            // left its own strength on the Air. Called only once pulsing has ended.
++            fun restore(resends: Long): Single<Boolean> {
++                // Nothing was sent, so nothing changed.
++                if (sent.get() == 0 && operation.restoreTo == null) return Single.just(true)
++                return (operation.restoreTo?.let { Single.just(it) } ?: originalRead).flatMap { original ->
++                    if (!mustWriteToRestore(target, original, operation.restoreTo != null, pulses.get())) Single.just(true)
++                    else writeIntensity(coap, original).retry(resends)
++                        .flatMap { readIntensity(coap) }
++                        .map { it == original }
++                }.onErrorReturnItem(false)
++            }
++            // On a fixed beat the replies overlap, which leaves the motor less time to
++            // stop. Few may be unanswered at once, so a slow link skips beats rather
++            // than queueing pulses that would play after the ring has ended.
++            fun beat(period: Long): Single<Int> {
++                val unanswered = AtomicInteger(0)
++                return io.reactivex.Observable.interval(0, period, TimeUnit.MILLISECONDS)
++                    .takeWhile { ringing() }
++                    .filter { operation.beatPlays?.invoke() != false }
++                    .filter { unanswered.get() < MAX_UNANSWERED_BEATS }
++                    .flatMapSingle {
++                        sent.incrementAndGet()
++                        unanswered.incrementAndGet()
++                        val sentAt = SystemClock.elapsedRealtime()
++                        postSettings(coap, body).map {
++                            dropsInARow.set(0)
++                            if (SystemClock.elapsedRealtime() - sentAt > SLOW_BEAT_REPLY_MS) speedUpAgain(coap)
++                            Log.d("FitbitAir", "ring pulse ${pulses.incrementAndGet()} rtt=${SystemClock.elapsedRealtime() - sentAt}ms")
++                        }.onErrorResumeNext { error: Throwable ->
++                            Log.w("FitbitAir", "ring pulse dropped: ${error.message}")
++                            if (dropsInARow.incrementAndGet() >= MAX_RING_DROPS_IN_A_ROW) Single.error(error) else Single.just(0)
++                        }.doFinally { unanswered.decrementAndGet() }
++                    }
++                    .ignoreElements().toSingle { pulses.get() }
++            }
++            (operation.beatMillis?.let(::beat) ?: pulse()).flatMap { count -> restore(2).map { count to it } }
++                // Ended by failure: try the restore once before reporting it. The session is
++                // probably gone, and each resend would hold the caller's retry back by seconds.
++                .onErrorResumeNext { error: Throwable -> restore(0).flatMap { Single.error<Pair<Int, Boolean>>(error) } }
+         }.subscribe({ (pulses, restored) ->
+-            finishSessionSuccess(coap, mapOf("pulses" to pulses, "restored" to restored))
++            finishSessionSuccess(coap, mapOf("pulses" to pulses, "restored" to restored, "sent" to sent.get()))
+         }, { error ->
+             // Silence from the Air is temporary (AIR_NO_REPLY before any pulse, else
+             // HAPTIC_UNCONFIRMED); only an unexpected answer is RING_FAILED.
+@@ -2011,13 +2098,25 @@
+         }))
+     }
+ 
++    /** Google Health or the phone may put the link back to idle mid-ring; ask for the fast one again. */
++    @SuppressLint("MissingPermission")
++    private fun speedUpAgain(coap: CoapEndpoint) = guardedPost {
++        val now = SystemClock.elapsedRealtime()
++        val active = gatt
++        if (endpoint === coap && active != null && now - lastSpeedUp >= SPEED_UP_EVERY_MS) {
++            lastSpeedUp = now
++            if (active.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)) boostedGatt = active
++            Log.d("FitbitAir", "ring link slowed; asked for the fast link again")
++        }
++    }
++
+     private fun postSettings(coap: CoapEndpoint, body: ByteArray): Single<Boolean> {
+         val operationTiming = timing
+         if (endpoint === coap) operationTiming?.mark(AirCommandTiming.Stage.POST)
+         val request = OutgoingRequestBuilder("/settings", Method.POST)
+             .expectSuccess(false).forceNonBlockwise(true).maxResendCount(0)
+             .body(body).build()
+-        return coap.responseFor(request).timeout(3, TimeUnit.SECONDS).map { response ->
++        return AirSessionTrace.timed(coap.responseFor(request).timeout(3, TimeUnit.SECONDS)).map { response ->
+             if (response.responseCode.responseClass.toInt() != 2) throw AirCommandFailure.Answered("Air rejected haptic setting change.")
+             operationTiming?.mark(AirCommandTiming.Stage.ACK)
+             true
+@@ -2464,14 +2563,28 @@
+ 
+     companion object {
+         /** What a ring stopped before its first pulse reports: nothing sent, nothing to restore. */
+-        internal val STOPPED_BEFORE_START: Map<String, Any> = mapOf("pulses" to 0, "restored" to true)
++        internal val STOPPED_BEFORE_START: Map<String, Any> = mapOf("pulses" to 0, "restored" to true, "sent" to 0)
++
++        /**
++         * Whether a ring that pulsed at [target] must write [leave] to end on it. When [named],
++         * the caller gave that strength rather than the Air reporting it, so only an accepted
++         * pulse proves what the Air holds now.
++         */
++        internal fun mustWriteToRestore(target: Int, leave: Int, named: Boolean, accepted: Int): Boolean =
++            target != leave || (named && accepted == 0)
++
++        /** As [STOPPED_BEFORE_START], but a ring that was asked to put a strength back has not done so. */
++        internal fun stoppedBeforeStart(ring: Operation.Ring?): Map<String, Any> =
++            if (ring?.restoreTo == null) STOPPED_BEFORE_START else STOPPED_BEFORE_START + ("restored" to false)
+ 
+         /**
+          * [stopRing] for a ring still waiting for a link release: it never
+          * starts, and reports zero pulses like a ring stopped before its first.
+          */
+         internal fun stopWaitingRing(deferred: AirDeferredStart<Operation>, token: Any? = null): Boolean =
+-            deferred.complete(STOPPED_BEFORE_START) { it is Operation.Ring && (token == null || it.token === token) }
++            deferred.complete(stoppedBeforeStart(deferred.waitingFor as? Operation.Ring)) {
++                it is Operation.Ring && (token == null || it.token === token)
++            }
+ 
+         /** Unsubscribing a stream drops its own waiting start, never another operation's. */
+         internal fun cancelWaitingStream(deferred: AirDeferredStart<Operation>, stream: Operation): Boolean =
+@@ -2526,6 +2639,9 @@
+         internal const val MIN_RING_GAP_MS = 250L
+         /** Dropped pulses in a row after which the session counts as gone. */
+         private const val MAX_RING_DROPS_IN_A_ROW = 3
++        private const val MAX_UNANSWERED_BEATS = 3
++        private const val SLOW_BEAT_REPLY_MS = 500L
++        private const val SPEED_UP_EVERY_MS = 2_000L
+         private const val HANDOFF_TIMEOUT_MS = 10_000L
+         private const val HANDSHAKE_RETRY_MS = 6_000L
+         /** A working link delivers the Air's Gattlink answer within about a second. */
+@@ -2632,6 +2748,29 @@
+             val pulses: Int?,
+             /** Optional per-request token so coroutine cancellation only stops its own ring. */
+             val token: Any? = null,
++            /** Told the strength found on the Air before this ring, as soon as it is known. */
++            val onOriginal: ((Int) -> Unit)? = null,
++            /** Hold the first pulse until that strength is known, even when [intensity] is given. */
++            val awaitOriginal: Boolean = false,
++            /** Send a pulse on this fixed beat without waiting for replies; null waits, then [gapMillis]. */
++            val beatMillis: Long? = null,
++            /** Asked before every pulse, off the main thread: false rests this time, sending nothing. */
++            val beatPlays: (() -> Boolean)? = null,
++            /** The strength to leave on the Air, written even if the Air already reports [intensity]; null trusts the read. */
++            val restoreTo: Int? = null,
++            /** Told, on the main thread, that the secure session exists. A ring that fails before this has sent nothing. */
++            val onStarted: (() -> Unit)? = null,
+         ) : Operation
+     }
+ }
++
++/**
++ * Runs [source] once and shares its result, but ends it with [owner]. A plain
++ * `cache()` keeps running after the session closes, and its timeout then cancels
++ * a request on a freed native endpoint, which crashes the process.
++ */
++internal fun <T : Any> shareUntilDisposed(source: Single<T>, owner: io.reactivex.disposables.CompositeDisposable): Single<T> {
++    val shared = io.reactivex.subjects.SingleSubject.create<T>()
++    owner.add(source.subscribe({ shared.onSuccess(it) }, { shared.onError(it) }))
++    return shared
++}
+diff -ruN --strip-trailing-cr a/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAirCoroutines.kt b/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAirCoroutines.kt
+--- a/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAirCoroutines.kt
++++ b/src/main/kotlin/dev/airpulse/fitbit_air/FitbitAirCoroutines.kt
+@@ -67,7 +67,7 @@
+ suspend fun FitbitAir.awaitVibrate(): VibrationResult = awaitResult(::vibrate)
+ 
+ suspend fun FitbitAir.awaitKeepLinkWarm(enabled: Boolean) =
+-    awaitResult<Unit> { keepLinkWarm(enabled, it) }
++    awaitResult<Unit> { keepLinkWarm(enabled, callback = it) }
+ 
+ suspend fun FitbitAir.awaitCancelOperation() = awaitResult<Unit>(::cancelOperation)
+ 
+diff -ruN --strip-trailing-cr a/src/test/kotlin/com/fitbit/goldengate/bindings/coap/CoapRequestGateTest.kt b/src/test/kotlin/com/fitbit/goldengate/bindings/coap/CoapRequestGateTest.kt
+--- a/src/test/kotlin/com/fitbit/goldengate/bindings/coap/CoapRequestGateTest.kt
++++ b/src/test/kotlin/com/fitbit/goldengate/bindings/coap/CoapRequestGateTest.kt
+@@ -0,0 +1,51 @@
++package com.fitbit.goldengate.bindings.coap
++
++import java.util.concurrent.CountDownLatch
++import java.util.concurrent.TimeUnit
++import kotlin.concurrent.thread
++import org.junit.jupiter.api.Assertions.assertEquals
++import org.junit.jupiter.api.Assertions.assertFalse
++import org.junit.jupiter.api.Assertions.assertTrue
++import org.junit.jupiter.api.Test
++
++class CoapRequestGateTest {
++    @Test fun `requests and cancels pass while open`() {
++        val gate = CoapRequestGate()
++        var ran = 0
++        assertTrue(gate.ifOpen { ran++ }); assertTrue(gate.ifOpenSoon { ran++ })
++        assertEquals(2, ran)
++    }
++
++    @Test fun `nothing reaches the endpoint once it is closed`() {
++        val gate = CoapRequestGate()
++        var ran = 0
++        gate.close { }
++        assertFalse(gate.ifOpen { ran++ }); assertFalse(gate.ifOpenSoon { ran++ })
++        assertEquals(0, ran)
++    }
++
++    @Test fun `a request started during a close waits and is then refused`() {
++        val gate = CoapRequestGate()
++        val closing = CountDownLatch(1); val release = CountDownLatch(1)
++        var made = false; var passed = true
++        val closer = thread { gate.close { closing.countDown(); release.await() } }
++        closing.await()
++        val maker = thread { passed = gate.ifOpen { made = true } }
++        maker.join(200); assertTrue(maker.isAlive) // held back while the close runs
++        release.countDown(); closer.join(); maker.join()
++        assertFalse(passed); assertFalse(made)
++    }
++
++    @Test fun `a cancel from a thread the close waits for gives up instead of deadlocking`() {
++        val gate = CoapRequestGate(soonMillis = 20)
++        val closing = CountDownLatch(1); val cancelled = CountDownLatch(1)
++        var ran = false
++        var stillClosing = false
++        val closer = thread { gate.close { closing.countDown(); stillClosing = cancelled.await(5, TimeUnit.SECONDS) } }
++        closing.await()
++        assertFalse(gate.ifOpenSoon { ran = true })
++        cancelled.countDown(); closer.join()
++        assertFalse(ran)
++        assertTrue(stillClosing) // it returned while the close was still running, not after it
++    }
++}
+diff -ruN --strip-trailing-cr a/src/test/kotlin/dev/airpulse/fitbit_air/AirHandoffTest.kt b/src/test/kotlin/dev/airpulse/fitbit_air/AirHandoffTest.kt
+--- a/src/test/kotlin/dev/airpulse/fitbit_air/AirHandoffTest.kt
++++ b/src/test/kotlin/dev/airpulse/fitbit_air/AirHandoffTest.kt
+@@ -203,6 +203,22 @@
+         assertEquals(1, delayed.size)
+     }
+ 
++    @Test fun `a ring on a quiet warm link starts its session without waiting a tick`() = warmFixture {
++        field("activeOperation").set(client, FitbitAirClient.Operation.Ring(null, 250, 1_000, null))
++        invoke("holdWhileChannelBusy", gatt, device)
++        assertTrue(delayed.isEmpty())
++        next()
++    }
++
++    @Test fun `a ring still waits while Google Health is transferring`() = warmFixture {
++        val warm = field("warmLink").get(client) as AirWarmLink
++        `when`(warm.recentTraffic(anyLong(), anyLong())).thenReturn(listOf(0L to 600))
++        field("activeOperation").set(client, FitbitAirClient.Operation.Ring(null, 250, 1_000, null))
++        invoke("holdWhileChannelBusy", gatt, device)
++        assertEquals(1, delayed.size)
++        assertNull(posted.poll())
++    }
++
+     @Test fun `old drain cannot start a session on a reused warm GATT`() = warmFixture {
+         invoke("startGoldengate", gatt, device, false)
+         val callback = next()
+diff -ruN --strip-trailing-cr a/src/test/kotlin/dev/airpulse/fitbit_air/AirSessionTraceTest.kt b/src/test/kotlin/dev/airpulse/fitbit_air/AirSessionTraceTest.kt
+--- a/src/test/kotlin/dev/airpulse/fitbit_air/AirSessionTraceTest.kt
++++ b/src/test/kotlin/dev/airpulse/fitbit_air/AirSessionTraceTest.kt
+@@ -0,0 +1,86 @@
++package dev.airpulse.fitbit_air
++
++import com.fitbit.goldengate.bindings.coap.CoapEndpointHandlerConfiguration
++import com.fitbit.goldengate.bindings.coap.Endpoint
++import com.fitbit.goldengate.bindings.coap.data.IncomingBody
++import com.fitbit.goldengate.bindings.coap.data.IncomingRequest
++import com.fitbit.goldengate.bindings.coap.data.IncomingResponse
++import com.fitbit.goldengate.bindings.coap.data.Method
++import com.fitbit.goldengate.bindings.coap.data.OutgoingRequest
++import com.fitbit.goldengate.bindings.coap.data.OutgoingResponseBuilder
++import com.fitbit.goldengate.bindings.coap.data.ResponseCode
++import com.fitbit.goldengate.bindings.coap.handler.ResourceHandler
++import io.reactivex.Completable
++import io.reactivex.Single
++import io.reactivex.disposables.CompositeDisposable
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++import org.junit.jupiter.api.AfterEach
++import org.junit.jupiter.api.Test
++import org.mockito.Mockito.mock
++import org.mockito.Mockito.`when`
++
++class AirSessionTraceTest {
++    /** Fails the test if anything uses it after [closed], as the native endpoint would crash. */
++    private class FakeEndpoint : Endpoint {
++        val handlers = mutableMapOf<String, ResourceHandler>()
++        var closed = false
++        override fun responseFor(request: OutgoingRequest): Single<IncomingResponse> = error("the trace must not send")
++        override fun addResourceHandler(path: String, handler: ResourceHandler, configuration: CoapEndpointHandlerConfiguration) =
++            Completable.fromAction { check(!closed); handlers[path] = handler }
++        override fun removeResourceHandler(path: String) = Completable.fromAction { check(!closed); handlers.remove(path) }
++    }
++
++    private val seen = mutableListOf<String>()
++    private val endpoint = FakeEndpoint()
++    private val session = CompositeDisposable()
++
++    private fun record() { AirSessionTrace.sink = AirSessionTrace.Sink { kind, detail, _ -> seen += "$kind $detail" } }
++
++    private fun request(vararg bytes: Int): IncomingRequest {
++        val body = object : IncomingBody { override fun asData() = Single.just(ByteArray(bytes.size) { bytes[it].toByte() }) }
++        return mock(IncomingRequest::class.java).also {
++            `when`(it.body).thenReturn(body)
++            `when`(it.method).thenReturn(Method.POST)
++        }
++    }
++
++    @AfterEach fun reset() { AirSessionTrace.sink = null }
++
++    @Test fun `without a sink the session is untouched`() {
++        AirSessionTrace.watch(endpoint, null, session) { 0 }
++        assertTrue(endpoint.handlers.isEmpty()); assertEquals(0, session.size())
++        val reply = Single.never<IncomingResponse>()
++        assertTrue(AirSessionTrace.timed(reply) { 0 } === reply)
++    }
++
++    @Test fun `closing the session removes every handler before the endpoint goes`() {
++        record()
++        AirSessionTrace.watch(endpoint, null, session) { 0 }
++        assertEquals(AirSessionTrace.ROUTES.toSet(), endpoint.handlers.keys)
++        val late = endpoint.handlers.getValue("events")
++        session.clear()
++        assertTrue(endpoint.handlers.isEmpty())
++        endpoint.closed = true
++        session.clear()
++        seen.clear()
++        late.onPost(request(), OutgoingResponseBuilder()).blockingGet()
++        assertTrue(seen.isEmpty())
++    }
++
++    @Test fun `a request is logged by route, code and size and still refused`() {
++        record()
++        AirSessionTrace.watch(endpoint, null, session) { 0 }
++        val answer = endpoint.handlers.getValue("events").onPost(request(8, 5), OutgoingResponseBuilder()).blockingGet()
++        assertEquals(ResponseCode.notFound, answer.responseCode)
++        assertEquals("req path=events ids=5 m=POST n=2", seen.last())
++    }
++
++    @Test fun `a write cancelled with its session is cancelled at once and not logged`() {
++        record()
++        var cancelled = 0
++        session.add(AirSessionTrace.timed(Single.never<IncomingResponse>().doOnDispose { cancelled++ }) { 0 }.subscribe())
++        session.clear()
++        assertEquals(1, cancelled); assertTrue(seen.isEmpty())
++    }
++}
+diff -ruN --strip-trailing-cr a/src/test/kotlin/dev/airpulse/fitbit_air/RingRestoreTest.kt b/src/test/kotlin/dev/airpulse/fitbit_air/RingRestoreTest.kt
+--- a/src/test/kotlin/dev/airpulse/fitbit_air/RingRestoreTest.kt
++++ b/src/test/kotlin/dev/airpulse/fitbit_air/RingRestoreTest.kt
+@@ -0,0 +1,53 @@
++package dev.airpulse.fitbit_air
++
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertTrue
++import org.junit.jupiter.api.Test
++
++/** The ring changes made for CallNudge: putting a named strength back, and reporting what was sent. */
++class RingRestoreTest {
++    private val low = 2
++    private val high = 3
++
++    @Test fun `a strong ring writes the wearer's Low back`() {
++        assertTrue(FitbitAirClient.mustWriteToRestore(target = high, leave = low, named = false, accepted = 9))
++        assertTrue(FitbitAirClient.mustWriteToRestore(target = high, leave = low, named = true, accepted = 0))
++    }
++
++    @Test fun `a ring at the strength the Air reported writes nothing`() {
++        assertFalse(FitbitAirClient.mustWriteToRestore(target = high, leave = high, named = false, accepted = 0))
++        assertFalse(FitbitAirClient.mustWriteToRestore(target = low, leave = low, named = false, accepted = 4))
++    }
++
++    @Test fun `a named strength is written unless a pulse already left it`() {
++        assertFalse(FitbitAirClient.mustWriteToRestore(target = low, leave = low, named = true, accepted = 3))
++        assertTrue(FitbitAirClient.mustWriteToRestore(target = low, leave = low, named = true, accepted = 0))
++    }
++
++    @Test fun `a ring stopped before it starts has put nothing back`() {
++        val plain = FitbitAirClient.Operation.Ring(high, 250, 1_000, null)
++        val owing = plain.copy(restoreTo = low)
++        assertEquals(true, FitbitAirClient.stoppedBeforeStart(plain)["restored"])
++        assertEquals(false, FitbitAirClient.stoppedBeforeStart(owing)["restored"])
++        assertEquals(0, FitbitAirClient.stoppedBeforeStart(owing)["sent"])
++    }
++
++    @Test fun `a waiting ring that owes a strength reports it as not restored when stopped`() {
++        val deferred = AirDeferredStart<FitbitAirClient.Operation>({ _, _ -> }, { })
++        var answer: Any? = null
++        val reply = object : AirReply {
++            override fun success(value: Any?) { answer = value }
++            override fun error(code: String, message: String) { answer = code }
++        }
++        deferred.defer(FitbitAirClient.Operation.Ring(high, 250, 1_000, null, restoreTo = low), 5_000, reply) { }
++        assertTrue(FitbitAirClient.stopWaitingRing(deferred))
++        assertEquals(false, (answer as Map<*, *>)["restored"])
++    }
++
++    @Test fun `results say how many pulses were sent`() {
++        assertEquals(5, AirParse.ring(mapOf("pulses" to 5, "restored" to true)).sent)
++        assertEquals(7, AirParse.ring(mapOf("pulses" to 5, "restored" to false, "sent" to 7)).sent)
++        assertEquals(0, AirParse.ring(FitbitAirClient.STOPPED_BEFORE_START).sent)
++    }
++}
+diff -ruN --strip-trailing-cr a/src/test/kotlin/dev/airpulse/fitbit_air/ShareUntilDisposedTest.kt b/src/test/kotlin/dev/airpulse/fitbit_air/ShareUntilDisposedTest.kt
+--- a/src/test/kotlin/dev/airpulse/fitbit_air/ShareUntilDisposedTest.kt
++++ b/src/test/kotlin/dev/airpulse/fitbit_air/ShareUntilDisposedTest.kt
+@@ -0,0 +1,28 @@
++package dev.airpulse.fitbit_air
++
++import io.reactivex.Single
++import io.reactivex.disposables.CompositeDisposable
++import io.reactivex.subjects.SingleSubject
++import kotlin.test.assertEquals
++import kotlin.test.assertTrue
++import org.junit.jupiter.api.Test
++
++class ShareUntilDisposedTest {
++    @Test fun `closing the session cancels the request at once`() {
++        var cancelled = 0
++        val owner = CompositeDisposable()
++        val shared = shareUntilDisposed(Single.never<Int>().doOnDispose { cancelled++ }, owner)
++        owner.add(shared.subscribe())
++        owner.clear()
++        assertEquals(1, cancelled)
++    }
++
++    @Test fun `the request runs once and late readers get its result`() {
++        var runs = 0
++        val source = SingleSubject.create<Int>()
++        val shared = shareUntilDisposed(source.doOnSubscribe { runs++ }, CompositeDisposable())
++        source.onSuccess(2)
++        assertEquals(2, shared.blockingGet()); assertEquals(2, shared.blockingGet())
++        assertTrue(runs == 1)
++    }
++}

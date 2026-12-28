@@ -3,18 +3,18 @@ import java.util.Properties
 plugins { id("com.android.application") }
 
 android {
-    namespace = "dev.fitcall.airbuzz"
+    namespace = "io.github.somyo08.callnudge"
     compileSdk = 36
     defaultConfig {
-        applicationId = "dev.fitcall.airbuzz"
+        applicationId = "io.github.somyo08.callnudge"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         ndk { abiFilters += "arm64-v8a" }
     }
-    // The key stays outside the repository: airbuzz.signing names a properties file that describes it.
-    val signing = providers.gradleProperty("airbuzz.signing").orNull?.let { path ->
+    // The key stays outside the repository: callnudge.signing names a properties file that describes it.
+    val signing = providers.gradleProperty("callnudge.signing").orNull?.let { path ->
         Properties().apply { file(path).inputStream().use(::load) }
     }
     if (signing != null) signingConfigs.create("release") {

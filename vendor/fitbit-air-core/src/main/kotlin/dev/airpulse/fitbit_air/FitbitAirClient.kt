@@ -1992,7 +1992,7 @@ internal class FitbitAirClient(
      * a lost link end it too. The wearer's strength is restored on every path
      * that still has a link; a link lost mid-ring can leave `target` in place.
      *
-     * Added for Air Call Buzz: [Operation.Ring.beatMillis] pulses on a fixed beat
+     * Added for CallNudge: [Operation.Ring.beatMillis] pulses on a fixed beat
      * without waiting for replies and may go below [MIN_RING_GAP_MS];
      * [Operation.Ring.onOriginal] and [Operation.Ring.awaitOriginal] report the
      * wearer's strength early and decide whether the first pulse waits for it;

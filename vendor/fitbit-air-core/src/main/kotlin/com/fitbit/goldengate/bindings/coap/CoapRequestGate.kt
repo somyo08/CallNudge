@@ -4,7 +4,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 
 /**
- * Keeps requests off a closed [CoapEndpoint]. Added for Air Call Buzz.
+ * Keeps requests off a closed [CoapEndpoint]. Added for CallNudge.
  *
  * A request made or cancelled after the native endpoint is destroyed crashes
  * the process (seen as SIGSEGV in `GG_CoapEndpoint_CancelRequest`). Timers on

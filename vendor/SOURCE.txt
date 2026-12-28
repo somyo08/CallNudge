@@ -1,5 +1,5 @@
 Source: https://github.com/ThoreKoritzius/fitbit-air commit e56f10d0c319a0d69aa49aa06ca49394f9fa4e72, android/core.
-Changed from upstream only by airbuzz.patch:
+Changed from upstream only by callnudge.patch:
 - ring() reports the wearer's strength early, sends the first pulse without waiting for that read, can pulse on a fixed beat without waiting for replies, and asks for the fast link again when it slows.
 - ring() can be told which strength to leave behind (restoreTo), tries that restore only once after a failure, reports how many pulses it sent, and ends at once when stopped before its secure session exists. A haptic write can be cancelled before its session exists.
 - ring() can rest on chosen beats, and a warm link can ask for the low-power link at once, to spare the band's battery. It also rejoins at once after a reconnect too quick for Android to announce. A command on a warm link asks for the fast link before its handshake.
