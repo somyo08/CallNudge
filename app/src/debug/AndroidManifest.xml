@@ -1,6 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <!-- Only adb holds DUMP, so no other app can use this. Not in release builds. -->
+        <!-- Only adb holds DUMP, so no other app can use these. Not in release builds. -->
         <receiver android:name=".LabReceiver" android:exported="true" android:permission="android.permission.DUMP" />
+        <activity
+            android:name=".PreviewActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="CallNudge preview"
+            android:launchMode="singleTop"
+            android:permission="android.permission.DUMP"
+            android:taskAffinity="io.github.somyo08.callnudge.preview" />
     </application>
 </manifest>

@@ -25,9 +25,9 @@ A Fitbit Air already paired in the Google Health app, and a phone with Android 1
 ## Install
 
 1. Download the APK from this repository's Releases page and open it on the phone. Android will ask you to allow installs from that source.
-2. Open CallNudge, switch on "Buzz my Fitbit Air for calls" and allow Phone and Nearby devices.
-3. Press "Test buzz" while wearing the band.
-4. Press "Let it restart itself for calls", so Android does not stop the app in the background.
+2. Open CallNudge, tap "Turn on" and allow Phone and Nearby devices.
+3. Tap "Try it" while wearing the band.
+4. Tap "Let it keep running", so Android does not stop the app in the background.
 
 To hear about new versions, add this repository to [Obtainium](https://github.com/ImranR98/Obtainium) or watch its releases on GitHub.
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only a view with a fixed id keeps its scroll position through a rotation. -->
+    <item type="id" name="main_page" />
+</resources>
